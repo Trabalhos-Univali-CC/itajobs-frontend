@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
-import { PasswordInput } from "@/components/ui/password-input";
+import { Input } from "@/components/ui/input";
 import { accountTypes } from "@/features/auth/accountTypes";
 import { registrar } from "@/features/auth/authApi";
 import { useFormSubmit } from "@/hooks/useFormSubmit";
@@ -41,8 +41,8 @@ export function SignupFormCard({ children }: { children: ReactNode }) {
           <FieldSeparator className="my-1 sm:col-span-2 *:data-[slot=field-separator-content]:bg-card">{current.tipo === "candidato" ? "Dados pessoais e contato" : "Dados da empresa e contato"}</FieldSeparator>
           {children}
           <FieldSeparator className="my-1 sm:col-span-2 *:data-[slot=field-separator-content]:bg-card">Segurança da conta</FieldSeparator>
-          <Field><FieldLabel htmlFor="senha">Senha</FieldLabel><PasswordInput id="senha" name="senha" required minLength={8} maxLength={100} autoComplete="new-password" /><FieldDescription>Use entre 8 e 100 caracteres.</FieldDescription></Field>
-          <Field><FieldLabel htmlFor="confirmarSenha">Confirmar senha</FieldLabel><PasswordInput id="confirmarSenha" name="confirmarSenha" required minLength={8} maxLength={100} autoComplete="new-password" /></Field>
+          <Field><FieldLabel htmlFor="senha">Senha</FieldLabel><Input type="password" id="senha" name="senha" required minLength={8} maxLength={100} autoComplete="new-password" /><FieldDescription>Use entre 8 e 100 caracteres.</FieldDescription></Field>
+          <Field><FieldLabel htmlFor="confirmarSenha">Confirmar senha</FieldLabel><Input type="password" id="confirmarSenha" name="confirmarSenha" required minLength={8} maxLength={100} autoComplete="new-password" /></Field>
         </FieldGroup>
 
         <Field orientation="horizontal">

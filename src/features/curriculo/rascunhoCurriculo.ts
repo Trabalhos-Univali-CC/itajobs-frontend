@@ -23,7 +23,7 @@ type Rascunho = {
 };
 
 export function curriculoVazio(candidato: Candidato): Curriculo {
-  return { id: -1, idCandidato: candidato.id, nomeCandidato: `${candidato.nome} ${candidato.sobrenome}`, resumo: null, portfolio: null, habilidades: [], experiencias: [], projetos: [], formacoes: [], cursos: [], idiomas: [], arquivos: [] };
+  return { id: -1, idCandidato: candidato.id, nomeCandidato: `${candidato.nome} ${candidato.sobrenome}`, tituloProfissional: null, resumo: null, portfolio: null, habilidades: [], experiencias: [], projetos: [], formacoes: [], cursos: [], idiomas: [], arquivos: [] };
 }
 
 const chave = (id: number) => `itajobs:curriculo:rascunho:v1:${id}`;
@@ -157,11 +157,12 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
         alterar((estado) => ({ ...estado, criando: undefined }));
       }
       const snapshot = structuredClone(atual.current);
+      const tituloProfissional = snapshot.dados.tituloProfissional?.trim() || null;
       const resumo = snapshot.dados.resumo?.trim() || null;
       const portfolio = snapshot.dados.portfolio?.trim() || null;
-      if (resumo !== base.resumo || portfolio !== base.portfolio) {
-        const resposta = await put<Curriculo>(`/api/curriculo/${base.id}`, { resumo, portfolio });
-        confirmar({ ...base, resumo: resposta.resumo, portfolio: resposta.portfolio }, (dados) => ({ ...dados, resumo: dados.resumo === snapshot.dados.resumo ? resposta.resumo : dados.resumo, portfolio: dados.portfolio === snapshot.dados.portfolio ? resposta.portfolio : dados.portfolio }));
+      if (tituloProfissional !== (base.tituloProfissional ?? null) || resumo !== base.resumo || portfolio !== base.portfolio) {
+        const resposta = await put<Curriculo>(`/api/curriculo/${base.id}`, { tituloProfissional, resumo, portfolio });
+        confirmar({ ...base, tituloProfissional: resposta.tituloProfissional, resumo: resposta.resumo, portfolio: resposta.portfolio }, (dados) => ({ ...dados, tituloProfissional: dados.tituloProfissional === snapshot.dados.tituloProfissional ? resposta.tituloProfissional : dados.tituloProfissional, resumo: dados.resumo === snapshot.dados.resumo ? resposta.resumo : dados.resumo, portfolio: dados.portfolio === snapshot.dados.portfolio ? resposta.portfolio : dados.portfolio }));
       }
       for (const grupo of grupos) {
         const itens = snapshot.dados[grupo];
@@ -201,7 +202,7 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
         await del(`/api/curriculo/${base.id}/arquivos/${arquivo.tipo}`);
         confirmar({ ...base, arquivos: base.arquivos.filter((item) => item.tipo !== arquivo.tipo) });
       }
-      if (atual.current.dados.resumo === base.resumo && atual.current.dados.portfolio === base.portfolio && iguais(atual.current.dados.arquivos, base.arquivos) && grupos.every((grupo) => iguais([...atual.current.dados[grupo]].sort((a, b) => a.id - b.id), [...base[grupo]].sort((a, b) => a.id - b.id))) && atual.current.foto === undefined && Object.keys(atual.current.campos).length === 0) {
+      if ((atual.current.dados.tituloProfissional ?? null) === (base.tituloProfissional ?? null) && atual.current.dados.resumo === base.resumo && atual.current.dados.portfolio === base.portfolio && iguais(atual.current.dados.arquivos, base.arquivos) && grupos.every((grupo) => iguais([...atual.current.dados[grupo]].sort((a, b) => a.id - b.id), [...base[grupo]].sort((a, b) => a.id - b.id))) && atual.current.foto === undefined && Object.keys(atual.current.campos).length === 0) {
         try { localStorage.removeItem(chave(candidato.id)); }
         catch { throw new Error("Os dados foram salvos, mas o navegador não permitiu limpar o rascunho."); }
         setErroCache(null);
@@ -213,7 +214,7 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
   const imagem = rascunho.foto !== undefined ? rascunho.foto?.dados ?? null : fotoSalva && rascunho.dados.id > 0 ? `/api/curriculo/${rascunho.dados.id}/arquivos/foto?v=${encodeURIComponent(fotoSalva.enviadoEm)}` : null;
   const capture = (event: FormEvent<HTMLDivElement>) => {
     const campo = event.target;
-    if (!(campo instanceof HTMLInputElement || campo instanceof HTMLTextAreaElement) || ["file", "checkbox", "radio", "hidden"].includes(campo.type) || campo.readOnly || campo.id === "resumo" || campo.id === "portfolio" || campo.id === "competencia") return;
+    if (!(campo instanceof HTMLInputElement || campo instanceof HTMLTextAreaElement) || ["file", "checkbox", "radio", "hidden"].includes(campo.type) || campo.readOnly || campo.id === "tituloProfissional" || campo.id === "resumo" || campo.id === "portfolio" || campo.id === "competencia") return;
     const form = campo.closest("form");
     if (!form?.id) return;
     alterar((estado) => {

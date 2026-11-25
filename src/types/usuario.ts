@@ -34,6 +34,22 @@ export type Empresa = {
   totalAvaliacoes: number;
   endereco: Endereco;
   contato: Contato;
+  razaoSocial: string | null;
+  ramoAtuacao: string | null;
+  descricaoCurta: string | null;
+  sobre: string | null;
+  site: string | null;
+  linkedin: string | null;
+};
+
+export type ImagemEmpresa = {
+  id: number;
+  tipo: "logo" | "banner" | "galeria";
+  ordem: number;
+  nome: string;
+  contentType: string;
+  tamanho: number;
+  enviadoEm: string;
 };
 
 export type CandidatoCreate = Omit<Candidato, "id" | "idCurriculo"> & { senha?: string };

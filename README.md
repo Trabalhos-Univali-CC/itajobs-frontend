@@ -45,6 +45,8 @@ Este repositório contém o frontend do ItaJobs, desenvolvido como projeto acad�
 
 4. Acesse [http://localhost:3000](http://localhost:3000) no navegador.
 
+A recuperação de senha começa em `/esqueci-senha`. O link enviado pelo backend deve apontar para `/redefinir-senha?token=...` neste frontend. O envio do e-mail e a validade do token são responsabilidade da API.
+
 ## Outros comandos
 
 Para verificar o código com o ESLint:

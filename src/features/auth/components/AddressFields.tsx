@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LuHash, LuHouse, LuLoaderCircle, LuMapPin, LuSignpost } from "react-icons/lu";
 
-import { IconInputField } from "@/components/form/IconInputField";
+import { Input } from "@/components/ui/input";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { Field, FieldDescription, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -65,12 +65,12 @@ export function AddressFields({ bairroLabel, bairroDescription, endereco }: Addr
       <FieldSeparator className="my-1 sm:col-span-2 *:data-[slot=field-separator-content]:bg-card">Endereço em Itajaí</FieldSeparator>
       <div className="space-y-2 sm:col-span-2">
         <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <IconInputField ref={cepRef} id="cep" value={cep} onChange={(event) => {
+          <Input ref={cepRef} id="cep" value={cep} onChange={(event) => {
             const numeros = event.target.value.replace(/\D/g, "").slice(0, 8);
             if (numeros !== cepLimpo || !cepEditado) event.currentTarget.setCustomValidity(numeros.length === 8 ? "Aguarde a consulta do CEP." : "");
             setCep(numeros.length > 5 ? `${numeros.slice(0, 5)}-${numeros.slice(5)}` : numeros);
             setCepEditado(true);
-          }} label="CEP" icon={LuMapPin} autoComplete="postal-code" inputMode="numeric" placeholder="88301-001" required maxLength={9} pattern="[0-9]{5}-?[0-9]{3}" aria-invalid={status?.invalido || undefined} aria-describedby={status?.erro ? "cep-erro" : "cep-ajuda"} addonEnd={status?.carregando ? <LuLoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null} />
+          }} label="CEP" icon={<LuMapPin />} autoComplete="postal-code" inputMode="numeric" placeholder="88301-001" required maxLength={9} pattern="[0-9]{5}-?[0-9]{3}" aria-invalid={status?.invalido || undefined} aria-describedby={status?.erro ? "cep-erro" : "cep-ajuda"} addonEnd={status?.carregando ? <LuLoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null} />
           <Field>
             <FieldLabel htmlFor="bairro">{bairroLabel}</FieldLabel>
             <Select items={items} name="bairro" value={bairro || null} onValueChange={(value) => { edicoesRef.current.bairro += 1; setBairro(value ?? ""); }}>
@@ -92,10 +92,10 @@ export function AddressFields({ bairroLabel, bairroDescription, endereco }: Addr
         {status?.erro && <div id="cep-erro"><FormErrorAlert message={status.erro} /></div>}
       </div>
       <div className="grid items-start gap-5 sm:col-span-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <IconInputField id="rua" value={rua} onChange={(event) => { edicoesRef.current.rua += 1; setRua(event.target.value); }} label="Rua" icon={LuSignpost} autoComplete="address-line1" placeholder="Preenchida pelo CEP ou informe a rua" maxLength={100} />
-        <IconInputField id="numero" defaultValue={endereco?.numero} label="Número" icon={LuHash} placeholder="Ex.: 250" required maxLength={6} />
+        <Input id="rua" value={rua} onChange={(event) => { edicoesRef.current.rua += 1; setRua(event.target.value); }} label="Rua" icon={<LuSignpost />} autoComplete="address-line1" placeholder="Preenchida pelo CEP ou informe a rua" maxLength={100} />
+        <Input id="numero" defaultValue={endereco?.numero} label="Número" icon={<LuHash />} placeholder="Ex.: 250" required maxLength={6} />
       </div>
-      <IconInputField id="complemento" defaultValue={endereco?.complemento ?? ""} label="Complemento (opcional)" icon={LuHouse} autoComplete="address-line2" placeholder="Ex.: Apartamento 201, bloco B" maxLength={100} className="sm:col-span-2" />
+      <Input id="complemento" defaultValue={endereco?.complemento ?? ""} label="Complemento (opcional)" icon={<LuHouse />} autoComplete="address-line2" placeholder="Ex.: Apartamento 201, bloco B" maxLength={100} fieldClassName="sm:col-span-2" />
     </>
   );
 }

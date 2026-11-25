@@ -11,13 +11,7 @@ import { useUsuario } from "@/features/auth/sessionContext";
 import { del, get } from "@/lib/api";
 import type { Candidatura } from "@/types/vaga";
 import { cn } from "@/utils/utils";
-
-const situacoes: Record<string, { label: string; className: string }> = {
-  recebida: { label: "Recebida", className: "border-primary/10 bg-accent/70 text-primary" },
-  emAnalise: { label: "Em análise", className: "border-amber-200/70 bg-amber-50 text-amber-800" },
-  aprovada: { label: "Aprovada", className: "border-emerald-200/70 bg-emerald-50 text-emerald-800" },
-  recusada: { label: "Recusada", className: "border-border bg-muted/70 text-muted-foreground" },
-};
+import { situacoesCandidatura as situacoes } from "../opcoes";
 
 export function ApplicationsSection() {
   const usuario = useUsuario();
@@ -59,7 +53,7 @@ export function ApplicationsSection() {
           <div className="flex flex-col items-start justify-between gap-2 min-[480px]:flex-row min-[480px]:gap-3">
             <div className="flex min-w-0 flex-1 items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-primary/65"><LuBuilding2 aria-hidden className="size-5" /></span>
-              <div className="min-w-0"><h3 className="text-base leading-snug font-semibold break-words text-primary"><Link href={`/vagas/${item.idVaga}`} className="underline-offset-4 hover:underline">{item.cargo}</Link></h3><Link href={`/cadastros/empresa/${item.idEmpresa}`} className="mt-1 inline-block text-xs leading-relaxed break-words text-muted-foreground underline-offset-4 hover:text-primary hover:underline">{item.nomeEmpresa}</Link></div>
+              <div className="min-w-0"><h3 className="text-base leading-snug font-semibold break-words text-primary"><Link href={`/vagas/${item.idVaga}?origem=candidaturas`} className="underline-offset-4 hover:underline">{item.cargo}</Link></h3><Link href={`/cadastros/empresa/${item.idEmpresa}`} className="mt-1 inline-block text-xs leading-relaxed break-words text-muted-foreground underline-offset-4 hover:text-primary hover:underline">{item.nomeEmpresa}</Link></div>
             </div>
             <span className={cn("ml-13 rounded-full border px-2.5 py-1 text-[11px] font-medium min-[480px]:ml-0", situacoes[item.status]?.className ?? "border-border bg-muted text-muted-foreground")}>{situacoes[item.status]?.label ?? item.status}</span>
           </div>
@@ -69,7 +63,7 @@ export function ApplicationsSection() {
             {item.statusVaga === "encerrada" && <span className="rounded-md bg-muted px-2 py-1">Vaga encerrada</span>}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
-            <Link href={`/vagas/${item.idVaga}`} className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>Ver vaga<LuArrowUpRight aria-hidden className="size-4" /></Link>
+            <Link href={`/vagas/${item.idVaga}?origem=candidaturas`} className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>Ver vaga<LuArrowUpRight aria-hidden className="size-4" /></Link>
             <ConfirmationDialog variant="destructive" title="Cancelar candidatura?" description={`Você deixará de participar da seleção para ${item.cargo}, na empresa ${item.nomeEmpresa}.`} confirmLabel="Sim, cancelar candidatura" pendingLabel="Cancelando..." trigger={<Button type="button" variant="ghost" disabled={cancelando !== null || atualizando} className="gap-2 text-destructive/85 hover:bg-destructive/5 hover:text-destructive">{cancelando === item.idVaga ? <LuLoaderCircle aria-hidden className="size-4 animate-spin" /> : <LuX aria-hidden className="size-4" />}Cancelar candidatura</Button>} onConfirm={async () => {
               setCancelando(item.idVaga);
               try {

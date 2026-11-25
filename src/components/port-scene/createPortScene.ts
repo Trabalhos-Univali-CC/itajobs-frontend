@@ -6,6 +6,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import { batchMeshes } from "./batchMeshes";
 import { createCity } from "./city";
 import {
   box,
@@ -38,13 +39,13 @@ const wrap = (value: number, min: number, max: number) => {
 
 export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, onError }: { animate: boolean; onReady?: () => void; onError?: (error: unknown) => void }) {
   const random = createRandom(11);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  const pixelRatio = Math.min(window.devicePixelRatio, 1);
-  renderer.setPixelRatio(pixelRatio);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.44;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.debug.onShaderError = (gl, program, vertexShader, fragmentShader) => {
     throw new Error(`Falha ao compilar o porto 3D: ${gl.getProgramInfoLog(program)}\n${gl.getShaderInfoLog(vertexShader)}\n${gl.getShaderInfoLog(fragmentShader)}`);
   };
@@ -53,6 +54,8 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
   let ready = false;
   let frame = 0;
   let lastFrame = 0;
+  const frameInterval = 1000 / 30;
+  let nextEffectsUpdate = 0;
   let cleanup = (releaseContext = true) => {
     disposed = true;
     renderer.resetState();
@@ -119,6 +122,13 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
     });
     water.rotation.x = -Math.PI / 2;
     water.material.uniforms.size.value = 1.6;
+    const updateReflection = water.onBeforeRender;
+    let refreshReflection = true;
+    water.onBeforeRender = (...args) => {
+      if (!refreshReflection) return;
+      refreshReflection = false;
+      updateReflection.apply(water, args);
+    };
     scene.add(water);
 
     const concrete = standard(palette.concrete, 0.9);
@@ -205,13 +215,28 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
     });
 
     scene.traverse((object) => {
+      object.updateMatrix();
+      object.matrixAutoUpdate = false;
       if (!(object instanceof THREE.Mesh) || object === water || object === sky || object.userData.noShadow) return;
       object.castShadow = true;
       object.receiveShadow = true;
     });
+    camera.matrixAutoUpdate = true;
+    dockedShip.matrixAutoUpdate = true;
+    for (const mover of movers) mover.object.matrixAutoUpdate = true;
+    for (const crane of cranes) {
+      crane.trolley.matrixAutoUpdate = true;
+      crane.spreader.matrixAutoUpdate = true;
+      crane.cable.matrixAutoUpdate = true;
+    }
+    batchMeshes(
+      scene,
+      [dockedShip, ...movers.map((mover) => mover.object), ...cranes.flatMap((crane) => [crane.trolley, crane.spreader, crane.cable])],
+      cranes.map((crane) => crane.beacon.material as THREE.Material),
+    );
 
     const composer = new EffectComposer(renderer);
-    composer.setPixelRatio(pixelRatio);
+    composer.setPixelRatio(1);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.4, 0.95);
     composer.addPass(bloom);
@@ -246,8 +271,14 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
     };
 
     function render(time: number) {
-      if (disposed) return;
+      if (disposed || document.hidden) return;
       update(time);
+      // Shadows and reflections can update less often than the moving scene.
+      refreshReflection = time >= nextEffectsUpdate - 0.0001;
+      if (refreshReflection) {
+        renderer.shadowMap.needsUpdate = true;
+        nextEffectsUpdate = (Math.floor(time * 15 + 0.0001) + 1) / 15;
+      }
       composer.render();
       if (!ready) {
         ready = true;
@@ -260,31 +291,55 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
       if (!parent || disposed || !parent.clientWidth || !parent.clientHeight) return;
       const width = parent.clientWidth;
       const height = Math.max(parent.clientHeight, 1);
-      renderer.setSize(width, height, false);
-      composer.setSize(width, height);
+      // The login background is blurred; a bounded buffer avoids full 4K passes.
+      const scale = Math.min(window.devicePixelRatio || 1, 1, Math.sqrt((1600 * 900) / (width * height)));
+      const renderWidth = Math.max(1, Math.round(width * scale));
+      const renderHeight = Math.max(1, Math.round(height * scale));
+      if (canvas.width === renderWidth && canvas.height === renderHeight && camera.aspect === width / height) return;
+      renderer.setSize(renderWidth, renderHeight, false);
+      composer.setSize(renderWidth, renderHeight);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      nextEffectsUpdate = 0;
       render(timer.getElapsed());
     };
 
     const timer = new THREE.Timer();
     timer.connect(document);
+    const fail = (error: unknown) => {
+      cleanup();
+      onError?.(error);
+    };
     const loop = (timestamp: number) => {
-      if (disposed) return;
+      frame = 0;
+      if (disposed || document.hidden) return;
       frame = requestAnimationFrame(loop);
-      if (timestamp - lastFrame < 1000 / 30) return;
-      lastFrame = timestamp;
+      const steps = Math.floor((timestamp - lastFrame + 0.1) / frameInterval);
+      if (steps < 1) return;
+      lastFrame += steps * frameInterval;
       timer.update(timestamp);
       try {
         render(timer.getElapsed());
       } catch (error) {
-        cancelAnimationFrame(frame);
-        onError?.(error);
+        fail(error);
+      }
+    };
+    const handleVisibility = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (disposed || document.hidden) return;
+      timer.reset();
+      lastFrame = 0;
+      nextEffectsUpdate = 0;
+      if (animate) frame = requestAnimationFrame(loop);
+      else {
+        try { render(timer.getElapsed()); }
+        catch (error) { fail(error); }
       }
     };
     const observer = new ResizeObserver(() => {
       try { resize(); }
-      catch (error) { cancelAnimationFrame(frame); onError?.(error); }
+      catch (error) { fail(error); }
     });
     const handleContextLost = (event: Event) => {
       event.preventDefault();
@@ -298,6 +353,7 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
       cancelAnimationFrame(frame);
       observer.disconnect();
       timer.dispose();
+      document.removeEventListener("visibilitychange", handleVisibility);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
@@ -321,9 +377,10 @@ export function createPortScene(canvas: HTMLCanvasElement, { animate, onReady, o
       if (releaseContext) renderer.forceContextLoss();
     };
     canvas.addEventListener("webglcontextlost", handleContextLost);
+    document.addEventListener("visibilitychange", handleVisibility);
     if (canvas.parentElement) observer.observe(canvas.parentElement);
     resize();
-    if (animate) frame = requestAnimationFrame(loop);
+    if (animate && !document.hidden) frame = requestAnimationFrame(loop);
 
     return { dispose: cleanup };
   } catch (error) {

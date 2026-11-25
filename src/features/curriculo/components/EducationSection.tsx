@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { LuBookOpen, LuBuilding2, LuClock, LuGraduationCap, LuPlus } from "react-icons/lu";
-import { IconInputField } from "@/components/form/IconInputField";
+import { Input } from "@/components/ui/input";
 import { MonthYearField } from "@/components/form/MonthYearField";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
@@ -13,7 +13,7 @@ import { niveisFormacao } from "@/features/curriculo/opcoes";
 import { novoIdLocal, useEstadoCurriculo, useFormularioCurriculo } from "../rascunhoCurriculo";
 import type { Curso, CursoCreate, Formacao, FormacaoCreate, NivelFormacao } from "@/types/curriculo";
 import { ItemCard } from "./ItemCard";
-import { ResumeSection } from "./ResumeSection";
+import { EditorSection } from "@/components/form/EditorSection";
 
 type EducationSectionProps = { formacoes: Formacao[]; cursos: Curso[]; onFormacoesChange: (formacoes: Formacao[]) => void; onCursosChange: (cursos: Curso[]) => void };
 
@@ -62,7 +62,7 @@ export function EducationSection({ formacoes, cursos, onFormacoesChange, onCurso
   }, !!editandoCurso || !!conclusao);
 
   return (
-    <ResumeSection parte={6} titulo="Formações" descricao="Escolaridade, cursos técnicos, graduação e certificações. Em andamento? Informe a previsão de conclusão." icon={LuGraduationCap}>
+    <EditorSection id="parte-6" titulo="Formações" descricao="Escolaridade, cursos técnicos, graduação e certificações. Em andamento? Informe a previsão de conclusão." icon={LuGraduationCap}>
       <div className="flex flex-col gap-4">
         {[...formacoes].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio)).map((formacao) => <ItemCard key={formacao.id} titulo={formacao.curso || formacao.instituicao} subtitulo={[niveisFormacao[formacao.nivel], formacao.instituicao].join(" · ")} onRemove={async () => {
           if (removendo || enviando || enviandoCurso) return;
@@ -74,8 +74,8 @@ export function EducationSection({ formacoes, cursos, onFormacoesChange, onCurso
         <form id="formacoes" ref={formacaoRef} key={editandoFormacao?.id ?? "nova-formacao"} onSubmit={onSubmit} className="rounded-xl border p-4 sm:p-5">
           <fieldset disabled={enviando || removendo} className="grid gap-4 sm:grid-cols-2">
             <Field><FieldLabel htmlFor="formacao-titulo">Título</FieldLabel><Select items={niveis} value={nivel || null} onValueChange={(value) => setNivel(value as NivelFormacao || "")} disabled={enviando}><SelectTrigger id="formacao-titulo" className="w-full"><LuGraduationCap /><SelectValue placeholder="Selecione o nível" /></SelectTrigger><SelectContent>{niveis.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></Field>
-            <IconInputField id="formacao-curso" name="curso" label="Curso (opcional)" icon={LuBookOpen} maxLength={100} defaultValue={editandoFormacao?.curso ?? ""} placeholder="Ex.: Engenharia de Software" />
-            <IconInputField id="formacao-instituicao" name="instituicao" label="Instituição" icon={LuBuilding2} required minLength={2} maxLength={100} defaultValue={editandoFormacao?.instituicao} placeholder="Ex.: UNIVALI" className="sm:col-span-2" />
+            <Input id="formacao-curso" name="curso" label="Curso (opcional)" icon={<LuBookOpen />} maxLength={100} defaultValue={editandoFormacao?.curso ?? ""} placeholder="Ex.: Engenharia de Software" />
+            <Input id="formacao-instituicao" name="instituicao" label="Instituição" icon={<LuBuilding2 />} required minLength={2} maxLength={100} defaultValue={editandoFormacao?.instituicao} placeholder="Ex.: UNIVALI" fieldClassName="sm:col-span-2" />
             <MonthYearField id="formacao-inicio" label="Início da formação" value={inicio} onChange={setInicio} disabled={enviando} />
             <MonthYearField id="formacao-fim" label="Conclusão (ou previsão)" value={fim} onChange={setFim} futureYears={8} disabled={enviando} />
             <SubmitButton pending={enviando} pendingLabel="Adicionando..." icon={LuPlus} variant={editandoFormacao ? "default" : "outline"} className="w-full border-dashed sm:col-span-2">{editandoFormacao ? "Aplicar alterações" : "Adicionar formação"}</SubmitButton>
@@ -93,9 +93,9 @@ export function EducationSection({ formacoes, cursos, onFormacoesChange, onCurso
         }}><Button type="button" variant="outline" disabled={removendo || enviandoCurso} onClick={() => { cursoRef.current?.reset(); setEditandoCurso(curso); setConclusao(curso.dataConclusao?.slice(0, 7) ?? ""); }}>Editar curso</Button></ItemCard>)}
         <form id="cursos" ref={cursoRef} key={editandoCurso?.id ?? "novo-curso"} onSubmit={salvarCurso} className="rounded-xl border p-4 sm:p-5">
           <fieldset disabled={enviandoCurso || removendo} className="grid gap-4 sm:grid-cols-2">
-            <IconInputField id="curso-nome" name="nome" label="Nome do curso" icon={LuBookOpen} required minLength={2} maxLength={100} defaultValue={editandoCurso?.nome} placeholder="Ex.: Excel avançado" />
-            <IconInputField id="curso-instituicao" name="instituicao" label="Instituição do curso (opcional)" icon={LuBuilding2} maxLength={100} defaultValue={editandoCurso?.instituicao ?? ""} />
-            <IconInputField id="curso-carga" name="cargaHoraria" label="Carga horária (opcional)" icon={LuClock} type="number" min={1} max={10000} defaultValue={editandoCurso?.cargaHoraria ?? ""} />
+            <Input id="curso-nome" name="nome" label="Nome do curso" icon={<LuBookOpen />} required minLength={2} maxLength={100} defaultValue={editandoCurso?.nome} placeholder="Ex.: Excel avançado" />
+            <Input id="curso-instituicao" name="instituicao" label="Instituição do curso (opcional)" icon={<LuBuilding2 />} maxLength={100} defaultValue={editandoCurso?.instituicao ?? ""} />
+            <Input id="curso-carga" name="cargaHoraria" label="Carga horária (opcional)" icon={<LuClock />} type="number" min={1} max={10000} defaultValue={editandoCurso?.cargaHoraria ?? ""} />
             <MonthYearField id="curso-conclusao" label="Conclusão do curso" value={conclusao} onChange={setConclusao} disabled={enviandoCurso} />
             <SubmitButton pending={enviandoCurso} pendingLabel="Adicionando..." icon={LuPlus} variant={editandoCurso ? "default" : "outline"} className="h-auto min-h-11 w-full border-dashed py-2 whitespace-normal sm:col-span-2">{editandoCurso ? "Aplicar alterações" : "Adicionar curso ou certificação"}</SubmitButton>
             {editandoCurso && <Button type="button" variant="ghost" onClick={() => { cursoRef.current?.reset(); setEditandoCurso(null); setConclusao(""); }}>Cancelar edição do curso</Button>}
@@ -103,6 +103,6 @@ export function EducationSection({ formacoes, cursos, onFormacoesChange, onCurso
         </form>
         <FormErrorAlert message={erroCurso} />
       </div>
-    </ResumeSection>
+    </EditorSection>
   );
 }

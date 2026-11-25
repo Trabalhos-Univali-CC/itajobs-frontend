@@ -3,18 +3,20 @@
 import { CardSkeleton } from "@/components/ui/card-skeleton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LuArrowLeft, LuArrowUpRight, LuBriefcaseBusiness, LuBuilding2, LuCheck, LuChevronLeft, LuChevronRight, LuImage, LuImages, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuSend, LuStar } from "react-icons/lu";
+import { LuArrowLeft, LuArrowUpRight, LuBriefcaseBusiness, LuBuilding2, LuCheck, LuChevronLeft, LuChevronRight, LuGlobe, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuSend, LuStar } from "react-icons/lu";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
 import { useUsuario } from "@/features/auth/sessionContext";
 import { useFormSubmit } from "@/hooks/useFormSubmit";
-import { get, put } from "@/lib/api";
-import type { AvaliacaoEmpresa, Empresa } from "@/types/usuario";
+import { del, get, put } from "@/lib/api";
+import type { AvaliacaoEmpresa, Empresa, ImagemEmpresa } from "@/types/usuario";
 import { cn, formatarTelefone } from "@/utils/utils";
+import { CompanyImage } from "./CompanyImage";
+import { CompanyReview } from "./CompanyReview";
+import { buscarImagensEmpresa } from "../empresaApi";
 
 const descricoesNota = ["Escolha de 1 a 5 estrelas", "Muito ruim", "Ruim", "Regular", "Boa", "Excelente"];
 
@@ -26,21 +28,63 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
   const [falha, setFalha] = useState<string | null>(null);
   const [nota, setNota] = useState(0);
   const [comentario, setComentario] = useState("");
-  const [salva, setSalva] = useState(false);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [removendo, setRemovendo] = useState(false);
+  const [avisoResumo, setAvisoResumo] = useState<string | null>(null);
+  const [imagens, setImagens] = useState<ImagemEmpresa[]>([]);
+  const [erroImagens, setErroImagens] = useState<string | null>(null);
+  const [carregandoImagens, setCarregandoImagens] = useState(true);
+  const [fotoAtual, setFotoAtual] = useState(0);
+  const galeria = imagens.filter((item) => item.tipo === "galeria").sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const foto = galeria[Math.min(fotoAtual, Math.max(0, galeria.length - 1))];
   const minhaAvaliacao = usuario.tipo === "candidato" ? avaliacoes.find((item) => item.idCandidato === usuario.id) : undefined;
+
+  async function atualizarResumo(itens: AvaliacaoEmpresa[]) {
+    setAvisoResumo(null);
+    setDados((atual) => ({ ...atual, totalAvaliacoes: itens.length, nota: itens.length ? Math.round(itens.reduce((soma, item) => soma + item.nota, 0) / itens.length * 100) / 100 : null }));
+    try { setDados(await get<Empresa>(`/api/empresa/${empresa.id}`)); }
+    catch { setAvisoResumo("Sua alteração foi salva, mas não foi possível atualizar a nota da empresa. Atualize a página para conferir."); }
+  }
+
   const { erro, enviando, onSubmit, limparErro } = useFormSubmit(async () => {
     if (usuario.tipo !== "candidato") throw new Error("Entre com uma conta de candidato para avaliar.");
+    if (carregando || falha || minhaAvaliacao || removendo) return;
     if (nota < 1 || nota > 5) throw new Error("Escolha uma nota de 1 a 5 estrelas.");
-    setSalva(false);
+    setMensagem(null);
     const avaliacao = await put<AvaliacaoEmpresa>(`/api/empresa/${empresa.id}/avaliacoes/${usuario.id}`, { nota, comentario: comentario.trim() || null });
-    const atualizada = await get<Empresa>(`/api/empresa/${empresa.id}`);
-    setDados(atualizada);
-    setAvaliacoes((atuais) => [avaliacao, ...atuais.filter((item) => item.idCandidato !== usuario.id)]);
+    const atualizadas = [avaliacao, ...avaliacoes.filter((item) => item.idCandidato !== usuario.id)];
+    setAvaliacoes(atualizadas);
     setNota(avaliacao.nota);
     setComentario(avaliacao.comentario ?? "");
-    setSalva(true);
+    setMensagem("Sua avaliação foi publicada.");
     setFalha(null);
+    await atualizarResumo(atualizadas);
   });
+
+  async function excluirAvaliacao() {
+    if (usuario.tipo !== "candidato" || !minhaAvaliacao) throw new Error("Você só pode excluir sua própria avaliação.");
+    if (removendo || enviando) return;
+    setRemovendo(true);
+    try {
+      await del(`/api/empresa/${empresa.id}/avaliacoes/${usuario.id}`);
+      const restantes = avaliacoes.filter((item) => item.idCandidato !== usuario.id);
+      setAvaliacoes(restantes);
+      setNota(0);
+      setComentario("");
+      limparErro();
+      setMensagem("Sua avaliação foi excluída.");
+      await atualizarResumo(restantes);
+    } finally { setRemovendo(false); }
+  }
+
+  useEffect(() => {
+    let ativo = true;
+    buscarImagensEmpresa(empresa.id)
+      .then((itens) => { if (ativo) setImagens(itens); })
+      .catch((error) => { if (ativo) setErroImagens(error.message); })
+      .finally(() => { if (ativo) setCarregandoImagens(false); });
+    return () => { ativo = false; };
+  }, [empresa.id]);
 
   useEffect(() => {
     let ativo = true;
@@ -68,6 +112,7 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
   const contatos = [
     { label: "Telefone", valor: formatarTelefone(dados.contato.telefone), href: `tel:${dados.contato.telefone.replace(/\D/g, "")}`, icon: LuPhone },
     { label: "E-mail", valor: dados.contato.email, href: `mailto:${dados.contato.email}`, icon: LuMail },
+    ...([{ label: "Site", valor: dados.site }, { label: "LinkedIn", valor: dados.linkedin }].filter((item) => item.valor && /^https?:\/\//i.test(item.valor)).map((item) => ({ label: item.label, valor: item.valor!, href: item.valor!, icon: LuGlobe }))),
   ];
 
   return (
@@ -76,13 +121,9 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
         <Link href={usuario.tipo === "empresa" && usuario.id === dados.id ? "/painel/empresa" : "/cadastros"} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"><LuArrowLeft aria-hidden className="size-4" />{usuario.tipo === "empresa" ? usuario.id === dados.id ? "Minha empresa" : "Candidatos" : "Avaliações de empresas"}</Link>
 
         <section aria-labelledby="empresa-nome" className="overflow-hidden rounded-3xl border border-primary/10 bg-card shadow-sm">
-          <div role="group" aria-label="Banner da empresa" aria-disabled="true" className="relative flex h-44 items-center justify-center overflow-hidden border-b-4 border-secondary bg-primary pb-6 sm:h-52 lg:h-60">
-            <div aria-hidden className="absolute -top-32 -right-16 size-96 rounded-full border border-white/10" />
-            <div aria-hidden className="absolute -bottom-56 -left-20 size-96 rounded-full border border-white/10" />
-            <div className="relative flex flex-col items-center gap-2 px-6 text-center text-white/70"><LuImage aria-hidden className="size-8" /><p className="text-sm">Banner da empresa</p><Badge variant="outline" className="border-white/20 bg-white/10 text-white/70">Em breve</Badge></div>
-          </div>
+          <CompanyImage idEmpresa={dados.id} tipo="banner" alt={`Banner de ${dados.nome}`} className="aspect-[4/1] w-full border-b-4 border-secondary" />
           <div className="relative flex flex-col gap-5 px-5 pb-6 sm:flex-row sm:items-start sm:px-7">
-            <div role="img" aria-label="Logo da empresa: em breve" data-disabled="" className="relative -mt-12 flex size-28 shrink-0 items-center justify-center rounded-3xl border-4 border-card bg-accent shadow-md shadow-primary/10 ring-1 ring-primary/10"><LuBuilding2 aria-hidden className="size-12 text-primary/45" /><span className="absolute bottom-1.5 rounded-md bg-card/85 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Em breve</span></div>
+            <CompanyImage idEmpresa={dados.id} alt={`Logo de ${dados.nome}`} className="relative -mt-12 size-28 shrink-0 rounded-3xl border-4 border-card shadow-md ring-1 ring-primary/10" />
             <div className="min-w-0 flex-1 sm:pt-5">
               <p className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-primary/60 uppercase">Conheça a empresa</p>
               <h1 id="empresa-nome" className="text-3xl leading-tight font-bold tracking-tight break-words text-primary sm:text-4xl lg:text-5xl">{dados.nome}</h1>
@@ -94,7 +135,7 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
             </div>
             <div className="flex flex-wrap gap-2 sm:justify-end sm:pt-6 lg:flex-col">
               {usuario.tipo === "empresa" && usuario.id === dados.id && <Link href="/painel/empresa" className={cn(buttonVariants({ size: "sm" }), "gap-2")}><LuBuilding2 aria-hidden className="size-4" />Editar página</Link>}
-              {usuario.tipo === "candidato" && <Link href="#avaliar-empresa" className={cn(buttonVariants({ size: "sm" }), "gap-2")}><LuStar aria-hidden className="size-4" />Avaliar empresa</Link>}
+              {usuario.tipo === "candidato" && !carregando && !falha && !minhaAvaliacao && <Link href="#avaliar-empresa" className={cn(buttonVariants({ size: "sm" }), "gap-2")}><LuStar aria-hidden className="size-4" />Avaliar empresa</Link>}
               <Link href={`/?empresa=${dados.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}><LuBriefcaseBusiness aria-hidden className="size-4" />Ver vagas<LuArrowUpRight aria-hidden className="size-3.5" /></Link>
             </div>
           </div>
@@ -102,17 +143,18 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
-            <section role="group" aria-labelledby="empresa-sobre" aria-disabled="true" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-primary/60 uppercase">Por dentro da empresa</p>
-              <h2 id="empresa-sobre" className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold text-foreground">Sobre a empresa<Badge variant="outline" className="bg-muted/40 font-normal text-muted-foreground">Em breve</Badge></h2>
-              <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">A apresentação da empresa ainda está indisponível.</p>
+            <section aria-labelledby="empresa-sobre" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-primary/60 uppercase">{dados.ramoAtuacao || "Por dentro da empresa"}</p>
+              <h2 id="empresa-sobre" className="mt-1 text-xl font-semibold">Sobre a empresa</h2>
+              {dados.descricaoCurta && <p className="mt-3 font-medium leading-relaxed break-words">{dados.descricaoCurta}</p>}
+              <p className="mt-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">{dados.sobre || "A empresa ainda não adicionou sua apresentação."}</p>
             </section>
 
-            <section role="group" aria-labelledby="empresa-fotos" aria-disabled="true" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-semibold tracking-[0.18em] text-primary/60 uppercase">Nosso espaço</p><h2 id="empresa-fotos" className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold">Fotos do local<Badge variant="outline" className="bg-muted/40 font-normal text-muted-foreground">Em breve</Badge></h2><p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">Um olhar sobre o ambiente de trabalho e a estrutura da empresa.</p></div><div className="flex shrink-0 gap-1"><Button type="button" variant="outline" size="icon-sm" disabled aria-label="Foto anterior" title="Galeria de fotos em breve."><LuChevronLeft aria-hidden /></Button><Button type="button" variant="outline" size="icon-sm" disabled aria-label="Próxima foto" title="Galeria de fotos em breve."><LuChevronRight aria-hidden /></Button></div></div>
-              <div role="region" aria-label="Fotos da empresa" aria-roledescription="carrossel" className="mt-5 flex aspect-[16/10] min-h-48 w-full min-w-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-primary/15 bg-muted/30 px-5 text-center sm:aspect-[16/8]">
-                <span className="flex size-14 items-center justify-center rounded-2xl border border-primary/10 bg-card text-primary/35"><LuImages aria-hidden className="size-7" /></span>
-                <div><p className="text-sm font-medium text-foreground/80">Galeria de fotos em breve</p><p className="mt-0.5 max-w-xs text-xs leading-relaxed text-muted-foreground">Este recurso ainda está indisponível.</p></div>
+            <section aria-labelledby="empresa-fotos" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+              <div className="flex items-center justify-between gap-3"><h2 id="empresa-fotos" className="text-xl font-semibold">Fotos do local</h2><div className="flex shrink-0 gap-1"><Button type="button" variant="outline" size="icon-sm" disabled={!foto || fotoAtual === 0} aria-label="Foto anterior" onClick={() => setFotoAtual((index) => Math.max(0, index - 1))}><LuChevronLeft aria-hidden /></Button><Button type="button" variant="outline" size="icon-sm" disabled={!foto || fotoAtual >= galeria.length - 1} aria-label="Próxima foto" onClick={() => setFotoAtual((index) => Math.min(galeria.length - 1, index + 1))}><LuChevronRight aria-hidden /></Button></div></div>
+              <FormErrorAlert message={erroImagens} />
+              <div role="region" aria-label="Fotos da empresa" aria-roledescription="carrossel" className="mt-5">
+                {foto ? <><CompanyImage idEmpresa={dados.id} tipo="galeria" idImagem={foto.id} versao={foto.enviadoEm} alt={foto.nome || `Foto ${fotoAtual + 1} de ${dados.nome}`} className="aspect-video w-full rounded-xl" /><p aria-live="polite" className="mt-2 text-center text-xs text-muted-foreground">{fotoAtual + 1} de {galeria.length}</p></> : <p className="rounded-xl bg-muted/30 px-5 py-12 text-center text-sm text-muted-foreground">{carregandoImagens ? "Carregando fotos..." : erroImagens ? "Não foi possível carregar a galeria." : "A empresa ainda não adicionou fotos."}</p>}
               </div>
             </section>
 
@@ -120,9 +162,8 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
               <p className="text-[11px] font-semibold tracking-[0.18em] text-primary/60 uppercase">Experiências compartilhadas</p>
               <h2 id="empresa-avaliacoes" className="mt-1 text-xl font-semibold">Avaliações</h2>
               <div className="mt-5"><FormErrorAlert message={falha} /></div>
-              {carregando ? <CardSkeleton variant="review" count={2} label="Carregando avaliações..." /> : !falha && avaliacoes.length === 0 ? <div className="rounded-xl bg-muted/35 px-5 py-7 text-center"><LuMessageSquare aria-hidden className="mx-auto size-7 text-primary/35" /><p className="mt-3 text-sm font-medium">Essa conversa pode começar com você</p><p className="mt-0.5 text-sm text-muted-foreground">A empresa ainda não recebeu avaliações.</p></div> : <div className="divide-y">{avaliacoes.map((avaliacao) => <article key={avaliacao.idCandidato} aria-label={`Avaliação de ${avaliacao.nomeCandidato}`} className="py-5 first:pt-0 last:pb-0">
-                <div className="flex items-start gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-primary">{avaliacao.nomeCandidato.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><p className="text-sm font-semibold break-words">{avaliacao.nomeCandidato}{usuario.tipo === "candidato" && avaliacao.idCandidato === usuario.id && <span className="ml-1.5 font-normal text-muted-foreground">(você)</span>}</p><time dateTime={avaliacao.data} className="text-xs text-muted-foreground">{new Date(avaliacao.data).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}</time></div><StarRating value={avaliacao.nota} label={`Nota de ${avaliacao.nomeCandidato}`} className="mt-1.5" />{avaliacao.comentario && <p className="mt-3 text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground">{avaliacao.comentario}</p>}</div></div>
-              </article>)}</div>}
+              {mensagem && <p role="status" className="mb-4 flex items-center gap-2 text-sm text-primary"><LuCheck aria-hidden className="size-4 shrink-0" />{mensagem}</p>}
+              {carregando ? <CardSkeleton variant="review" count={2} label="Carregando avaliações..." /> : !falha && avaliacoes.length === 0 ? <div className="rounded-xl bg-muted/35 px-5 py-7 text-center"><LuMessageSquare aria-hidden className="mx-auto size-7 text-primary/35" /><p className="mt-3 text-sm font-medium">Essa conversa pode começar com você</p><p className="mt-0.5 text-sm text-muted-foreground">A empresa ainda não recebeu avaliações.</p></div> : <div className="space-y-4">{avaliacoes.map((avaliacao) => <CompanyReview key={avaliacao.idCandidato} avaliacao={avaliacao} propria={usuario.tipo === "candidato" && avaliacao.idCandidato === usuario.id} removendo={removendo || enviando} onExcluir={excluirAvaliacao} />)}</div>}
             </section>
           </div>
 
@@ -133,7 +174,7 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
                 <h2 id="empresa-informacoes" className="min-w-0 text-base leading-snug font-semibold text-white">Informações da empresa</h2>
               </div>
               <dl className="p-4">
-                <div><dt className="text-[11px] font-medium text-muted-foreground">Razão social</dt><dd className="mt-1 text-sm leading-5 font-semibold break-words text-primary">{dados.nome}</dd></div>
+                <div><dt className="text-[11px] font-medium text-muted-foreground">Razão social</dt><dd className="mt-1 text-sm leading-5 font-semibold break-words text-primary">{dados.razaoSocial || dados.nome}</dd></div>
                 <div className="mt-3">
                   <dt className="text-[11px] font-medium text-muted-foreground">CNPJ</dt>
                   <dd className="mt-0.5 text-[13px] leading-5 font-medium break-all text-foreground">{dados.cnpj.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\d{2})$/i, "$1.$2.$3/$4-$5")}</dd>
@@ -158,13 +199,13 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
 
             <section id="avaliar-empresa" aria-labelledby="empresa-nota" className="scroll-mt-40 overflow-hidden rounded-2xl border border-primary/15 bg-card shadow-sm">
               <div className="border-b border-primary/10 bg-accent/40 p-5 sm:p-6"><h2 id="empresa-nota" className="text-lg font-semibold text-primary">Nota da empresa</h2><div className="mt-4 flex items-center gap-4"><p className="text-4xl leading-none font-bold tracking-tight text-primary">{dados.nota === null ? "—" : dados.nota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}<span className="ml-1 text-base font-normal text-muted-foreground">/ 5</span></p><div className="space-y-1.5"><StarRating value={dados.nota ?? 0} label="Média da empresa" /><p className="text-xs text-muted-foreground">{dados.totalAvaliacoes ? `${dados.totalAvaliacoes} ${dados.totalAvaliacoes === 1 ? "avaliação" : "avaliações"}` : "Ainda sem avaliações"}</p></div></div></div>
-              {usuario.tipo === "candidato" && <form onSubmit={onSubmit} className="p-5 sm:p-6">
-                <fieldset disabled={enviando || carregando} className="space-y-5">
-                  <div><p className="text-sm font-semibold">Como foi sua experiência?</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Para avaliar, você precisa ter se candidatado a uma vaga desta empresa.</p><StarRating value={nota} onValueChange={(valor) => { setNota(valor); setSalva(false); limparErro(); }} label="Sua nota" disabled={enviando || carregando} required className="mt-3" /><p aria-live="polite" className="mt-1 text-xs font-medium text-primary/75">{nota ? `${nota} ${nota === 1 ? "estrela" : "estrelas"} · ${descricoesNota[nota]}` : descricoesNota[0]}</p></div>
-                  <div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="empresa-comentario" className="text-sm font-medium">Comentário <span className="font-normal text-muted-foreground">(opcional)</span></label><span className="text-[11px] text-muted-foreground tabular-nums">{comentario.length}/500</span></div><Textarea id="empresa-comentario" name="comentario" value={comentario} onChange={(event) => { setComentario(event.target.value); setSalva(false); limparErro(); }} rows={4} maxLength={500} placeholder="Conte o que você achou do ambiente, da equipe ou da sua experiência com a empresa." className="min-h-28 resize-y text-sm leading-relaxed" /></div>
+              {avisoResumo && <div className="p-4"><FormErrorAlert message={avisoResumo} /></div>}
+              {usuario.tipo === "candidato" && !carregando && !falha && !minhaAvaliacao && <form onSubmit={onSubmit} className="p-5 sm:p-6">
+                <fieldset disabled={enviando || removendo} className="space-y-5">
+                  <div><p className="text-sm font-semibold">Como foi sua experiência?</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Para avaliar, você precisa ter se candidatado a uma vaga desta empresa.</p><StarRating value={nota} onValueChange={(valor) => { setNota(valor); setMensagem(null); limparErro(); }} label="Sua nota" disabled={enviando || removendo} required className="mt-3" /><p aria-live="polite" className="mt-1 text-xs font-medium text-primary/75">{nota ? `${nota} ${nota === 1 ? "estrela" : "estrelas"} · ${descricoesNota[nota]}` : descricoesNota[0]}</p></div>
+                  <div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="empresa-comentario" className="text-sm font-medium">Comentário <span className="font-normal text-muted-foreground">(opcional)</span></label><span className="text-[11px] text-muted-foreground tabular-nums">{comentario.length}/500</span></div><Textarea id="empresa-comentario" name="comentario" value={comentario} onChange={(event) => { setComentario(event.target.value); setMensagem(null); limparErro(); }} rows={4} maxLength={500} placeholder="Conte o que você achou do ambiente, da equipe ou da sua experiência com a empresa." className="min-h-28 resize-y text-sm leading-relaxed" /></div>
                   <FormErrorAlert message={erro} />
-                  {salva && <p role="status" className="flex items-center gap-2 text-sm text-primary"><LuCheck aria-hidden className="size-4 shrink-0" />Sua avaliação foi salva.</p>}
-                  <SubmitButton pending={enviando} pendingLabel="Enviando..." icon={LuSend} className="w-full">{minhaAvaliacao ? "Atualizar avaliação" : "Enviar avaliação"}</SubmitButton>
+                  <SubmitButton pending={enviando} pendingLabel="Enviando..." icon={LuSend} className="w-full">Enviar avaliação</SubmitButton>
                 </fieldset>
               </form>}
             </section>

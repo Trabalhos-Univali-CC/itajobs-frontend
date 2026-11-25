@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { LuBriefcaseBusiness, LuBuilding2, LuIdCard, LuPlus } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
-import { IconInputField } from "@/components/form/IconInputField";
+import { Input } from "@/components/ui/input";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { MonthYearField } from "@/components/form/MonthYearField";
@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { novoIdLocal, useEstadoCurriculo, useFormularioCurriculo } from "../rascunhoCurriculo";
 import type { Experiencia, ExperienciaCreate } from "@/types/curriculo";
 import { ItemCard } from "./ItemCard";
-import { ResumeSection } from "./ResumeSection";
+import { EditorSection } from "@/components/form/EditorSection";
 
 type ExperienceSectionProps = { value: Experiencia[]; onChange: (experiencias: Experiencia[]) => void };
 
@@ -45,7 +45,7 @@ export function ExperienceSection({ value, onChange }: ExperienceSectionProps) {
     setFalha(null);
   }, !!editando || !!inicio || !!fim || atual);
   return (
-    <ResumeSection parte={4} titulo="Experiências" descricao="No currículo final elas aparecem da mais recente para a mais antiga." icon={LuBriefcaseBusiness}>
+    <EditorSection id="parte-4" titulo="Experiências" descricao="No currículo final elas aparecem da mais recente para a mais antiga." icon={LuBriefcaseBusiness}>
       <div className="flex flex-col gap-4">
         {value.length === 0 && <p className="rounded-xl bg-accent/50 px-4 py-3 text-sm text-primary">Ainda sem experiência formal? Tudo bem. Inclua estágios, trabalhos temporários e voluntariado.</p>}
         {[...value].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio)).map((experiencia) => <ItemCard key={experiencia.id} titulo={experiencia.cargo} subtitulo={[experiencia.nomeEmpresa, `${experiencia.dataInicio.slice(0, 7)} — ${experiencia.dataFim?.slice(0, 7) ?? "Atual"}`].filter(Boolean).join(" · ")} onRemove={async () => {
@@ -57,8 +57,8 @@ export function ExperienceSection({ value, onChange }: ExperienceSectionProps) {
         }}>{experiencia.descricao && <p className="mb-3 text-sm break-words whitespace-pre-wrap text-muted-foreground">{experiencia.descricao}</p>}<Button type="button" variant="outline" disabled={enviando || removendo !== null} onClick={() => { formRef.current?.reset(); setEditando(experiencia); setInicio(experiencia.dataInicio.slice(0, 7)); setFim(experiencia.dataFim?.slice(0, 7) ?? ""); setAtual(experiencia.dataFim === null); }}>Editar experiência</Button></ItemCard>)}
         <form id="experiencias" ref={formRef} key={editando?.id ?? "nova"} onSubmit={onSubmit} className="rounded-xl border p-4 sm:p-5">
           <fieldset disabled={enviando || removendo !== null} className="grid gap-4 sm:grid-cols-2">
-          <IconInputField id="nomeEmpresa" label="Empresa (opcional)" icon={LuBuilding2} maxLength={45} placeholder="Ex.: Porto de Itajaí" defaultValue={editando?.nomeEmpresa ?? ""} />
-          <IconInputField id="cargo" label="Título do cargo" icon={LuIdCard} required minLength={2} maxLength={45} placeholder="Ex.: Assistente de logística" defaultValue={editando?.cargo} />
+          <Input id="nomeEmpresa" label="Empresa (opcional)" icon={<LuBuilding2 />} maxLength={45} placeholder="Ex.: Porto de Itajaí" defaultValue={editando?.nomeEmpresa ?? ""} />
+          <Input id="cargo" label="Título do cargo" icon={<LuIdCard />} required minLength={2} maxLength={45} placeholder="Ex.: Assistente de logística" defaultValue={editando?.cargo} />
           <MonthYearField id="experiencia-inicio" label="Início" value={inicio} onChange={setInicio} disabled={enviando} />
           <MonthYearField id="experiencia-fim" label="Fim" value={atual ? "" : fim} onChange={setFim} disabled={atual || enviando} />
           <Field orientation="horizontal" className="sm:col-span-2"><Checkbox id="experiencia-atual" checked={atual} onCheckedChange={setAtual} disabled={enviando} /><FieldLabel htmlFor="experiencia-atual" className="font-normal">Trabalho aqui atualmente</FieldLabel></Field>
@@ -69,6 +69,6 @@ export function ExperienceSection({ value, onChange }: ExperienceSectionProps) {
         </form>
         <FormErrorAlert message={erro ?? falha} />
       </div>
-    </ResumeSection>
+    </EditorSection>
   );
 }

@@ -3,23 +3,22 @@
 import { CardSkeleton } from "@/components/ui/card-skeleton";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuArrowUpRight, LuBriefcaseBusiness, LuBuilding2, LuMapPin, LuSearch, LuSlidersHorizontal, LuTags, LuUsersRound, LuX } from "react-icons/lu";
+import { LuArrowUpRight, LuBriefcaseBusiness, LuMapPin, LuSearch, LuSlidersHorizontal, LuTags, LuUsersRound, LuX } from "react-icons/lu";
 import { PageHero } from "@/components/layout/PageHero";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StarRating } from "@/components/ui/star-rating";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
-import { IconInputField } from "@/components/form/IconInputField";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { get } from "@/lib/api";
 import type { Candidato, Empresa } from "@/types/usuario";
 import { useUsuario } from "@/features/auth/sessionContext";
 import { bairros } from "@/features/auth/bairros";
 import { cn, normalizarTexto } from "@/utils/utils";
+import { CompanyImage } from "@/features/empresas/components/CompanyImage";
 
 export default function CadastrosPage() {
   const usuario = useUsuario();
@@ -48,7 +47,7 @@ export default function CadastrosPage() {
   const termo = normalizarTexto(busca);
   const candidatosFiltrados = candidatos.filter((candidato) => candidato.idCurriculo !== null && (!bairroSelecionado || normalizarTexto(candidato.endereco.bairro ?? "") === normalizarTexto(bairroSelecionado)) && normalizarTexto(`${candidato.nome} ${candidato.sobrenome} ${candidato.endereco.bairro ?? ""} ${candidato.endereco.cidade}`).includes(termo));
   const opcoesBairro = [{ value: "", label: "Todos os bairros" }, ...Array.from(new Set([...bairros, ...candidatos.flatMap((candidato) => candidato.endereco.bairro?.trim() ? [candidato.endereco.bairro.trim()] : [])])).sort((a, b) => a.localeCompare(b, "pt-BR")).map((bairro) => ({ value: bairro, label: bairro }))];
-  const empresasFiltradas = empresas.filter((empresa) => normalizarTexto(`${empresa.nome} ${empresa.endereco.bairro ?? ""} ${empresa.endereco.cidade}`).includes(termo));
+  const empresasFiltradas = empresas.filter((empresa) => normalizarTexto(`${empresa.nome} ${empresa.razaoSocial ?? ""} ${empresa.ramoAtuacao ?? ""} ${empresa.endereco.bairro ?? ""} ${empresa.endereco.cidade}`).includes(termo));
   const pesquisaId = usuario.tipo === "empresa" ? "pesquisa-candidatos" : "pesquisa-empresas";
 
   return (
@@ -62,7 +61,7 @@ export default function CadastrosPage() {
             <form id="busca-candidatos" role="search" aria-label="Pesquisar candidatos" onSubmit={(event) => { event.preventDefault(); setBusca(buscaCandidatos); setBairroSelecionado(bairroCandidatos); }} className="flex flex-col gap-5">
               <div className="space-y-2">
                 <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_14rem] lg:grid-cols-[minmax(0,1fr)_14rem_auto]">
-                  <IconInputField ref={pesquisaRef} id={pesquisaId} type="search" label="Candidato" aria-label="Pesquisar candidatos" icon={LuSearch} value={buscaCandidatos} onChange={(event) => setBuscaCandidatos(event.target.value)} aria-describedby="pesquisa-candidatos-ajuda" placeholder="Pesquisar por nome, bairro ou cidade" className="min-w-0" addonEnd={buscaCandidatos ? <button type="button" aria-label="Limpar pesquisa" onClick={() => { setBuscaCandidatos(""); setBusca(""); pesquisaRef.current?.focus(); }} className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"><LuX aria-hidden className="size-3.5" /></button> : null} />
+                  <Input ref={pesquisaRef} id={pesquisaId} type="search" label="Candidato" aria-label="Pesquisar candidatos" icon={<LuSearch />} value={buscaCandidatos} onChange={(event) => setBuscaCandidatos(event.target.value)} aria-describedby="pesquisa-candidatos-ajuda" placeholder="Pesquisar por nome, bairro ou cidade" fieldClassName="min-w-0" addonEnd={buscaCandidatos ? <button type="button" aria-label="Limpar pesquisa" onClick={() => { setBuscaCandidatos(""); setBusca(""); pesquisaRef.current?.focus(); }} className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"><LuX aria-hidden className="size-3.5" /></button> : null} />
                   <Field className="min-w-0"><FieldLabel htmlFor="bairro-candidatos">Bairro</FieldLabel><Select items={opcoesBairro} value={bairroCandidatos} onValueChange={(bairro) => setBairroCandidatos(bairro ?? "")}><SelectTrigger id="bairro-candidatos" className="w-full"><LuMapPin /><SelectValue /></SelectTrigger><SelectContent>{opcoesBairro.map((bairro) => <SelectItem key={bairro.value} value={bairro.value}>{bairro.label}</SelectItem>)}</SelectContent></Select></Field>
                   <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1">
                     <Button type="button" variant="outline" aria-label="Filtro" title="Filtro" aria-expanded={filtrosAbertos} aria-controls="filtros-candidatos" onClick={() => setFiltrosAbertos((abertos) => !abertos)} className="relative gap-2 aria-expanded:border-primary/30 aria-expanded:bg-accent aria-expanded:text-primary"><LuSlidersHorizontal aria-hidden className="size-4" />Filtro{bairroSelecionado && <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-secondary ring-2 ring-card" />}</Button>
@@ -74,7 +73,7 @@ export default function CadastrosPage() {
               {filtrosAbertos && <section id="filtros-candidatos" aria-labelledby="titulo-filtros-candidatos" className="animate-in space-y-5 border-t border-primary/10 pt-5 duration-150 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
                 <h3 id="titulo-filtros-candidatos" className="flex items-center gap-2 text-sm font-semibold text-primary"><LuSlidersHorizontal aria-hidden className="size-4" />Filtros de candidatos</h3>
                 <div className="grid min-w-0 items-start gap-6 sm:grid-cols-2">
-                  <fieldset disabled className="min-w-0 space-y-2.5"><legend className="mb-2.5 flex items-center gap-2 text-sm font-medium text-muted-foreground">Tags<span className="rounded-md bg-accent/70 px-2 py-0.5 text-[10px] font-medium text-primary/70">Em breve</span></legend><Field><FieldLabel htmlFor="tags-candidatos" className="sr-only">Tags</FieldLabel><InputGroup className="h-11"><InputGroupAddon><LuTags /></InputGroupAddon><InputGroupInput id="tags-candidatos" placeholder="Pesquisar por habilidades" disabled /></InputGroup></Field></fieldset>
+                  <fieldset disabled className="min-w-0 space-y-2.5"><legend className="mb-2.5 flex items-center gap-2 text-sm font-medium text-muted-foreground">Tags<span className="rounded-md bg-accent/70 px-2 py-0.5 text-[10px] font-medium text-primary/70">Em breve</span></legend><Field><FieldLabel htmlFor="tags-candidatos" className="sr-only">Tags</FieldLabel><Input icon={<LuTags />} id="tags-candidatos" placeholder="Pesquisar por habilidades" disabled /></Field></fieldset>
                 </div>
                 <div className="grid grid-cols-2 gap-3 border-t border-primary/10 pt-4 sm:flex sm:justify-end">
                   <Button type="button" variant="outline" className="w-full gap-2 sm:w-auto" onClick={() => { setBuscaCandidatos(""); setBairroCandidatos(""); setBusca(""); setBairroSelecionado(""); pesquisaRef.current?.focus(); }}><LuX aria-hidden className="size-4" />Limpar filtros</Button>
@@ -116,14 +115,14 @@ export default function CadastrosPage() {
             {carregando && <CardSkeleton variant="company" label="Carregando empresas..." />}
             {empresasFiltradas.map((empresa) => (
               <article key={empresa.id} aria-label={empresa.nome} className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-3 rounded-2xl border border-primary/10 bg-card px-4 py-3 shadow-sm transition-[border-color,box-shadow] hover:border-primary/25 hover:shadow-md hover:shadow-primary/5 focus-within:border-primary/30 sm:grid-cols-[5rem_minmax(0,1fr)_13rem] sm:items-center sm:gap-4 sm:px-5 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_16.5rem] lg:py-3">
-                <span role="img" aria-label={`Logo de ${empresa.nome}: em breve`} data-disabled="" className="flex size-16 shrink-0 items-center justify-center rounded-full border border-primary/10 bg-accent/70 text-primary/60 sm:size-20"><LuBuilding2 aria-hidden className="size-8 sm:size-9" /></span>
+                <CompanyImage idEmpresa={empresa.id} alt={`Logo de ${empresa.nome}`} className="size-16 shrink-0 rounded-full border border-primary/10 sm:size-20" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                     <h3 className="min-w-0 text-lg leading-snug font-semibold break-words text-primary sm:text-xl"><Link href={`/cadastros/empresa/${empresa.id}`} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25">{empresa.nome}</Link></h3>
-                    <p aria-disabled="true" className="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-md border border-dashed border-primary/15 bg-muted/40 px-2 py-0.5 text-[11px] leading-relaxed text-muted-foreground"><LuBriefcaseBusiness aria-hidden className="size-3.5 shrink-0" /><span>Ramo · Em breve</span></p>
+                    {empresa.ramoAtuacao && <p className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-accent px-2 py-0.5 text-[11px] leading-relaxed text-primary"><LuBriefcaseBusiness aria-hidden className="size-3.5 shrink-0" /><span>{empresa.ramoAtuacao}</span></p>}
                   </div>
                   <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground"><LuMapPin aria-hidden className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 break-words">{[empresa.endereco.bairro, empresa.endereco.cidade].filter(Boolean).join(", ") || "Localização não informada"}</span></p>
-                  <p aria-disabled="true" className="mt-2 text-sm leading-relaxed text-muted-foreground">Descrição da empresa · Em breve</p>
+                  {empresa.descricaoCurta && <p className="mt-2 text-sm leading-relaxed break-words text-muted-foreground">{empresa.descricaoCurta}</p>}
                 </div>
                 <div className="col-span-2 flex min-w-0 flex-col gap-2.5 border-t border-primary/10 pt-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:justify-center">

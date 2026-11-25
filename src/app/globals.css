@@ -95,6 +95,17 @@
   }
 }
 
+@keyframes login-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -118,15 +129,15 @@ input:is(:autofill, :-webkit-autofill) {
     var(--tw-shadow, 0 0 #0000);
 }
 
-:is([data-slot="input-group"], [data-slot="password-input"]):has(input:is(:autofill, :-webkit-autofill)) {
+[data-slot="input-wrapper"]:has(input:is(:autofill, :-webkit-autofill)) {
   background-color: var(--accent);
 }
 
-:is([data-slot="input-group"], [data-slot="password-input"]) > input:is(:autofill, :-webkit-autofill) {
+[data-slot="input-wrapper"] > input:is(:autofill, :-webkit-autofill) {
   height: 100%;
   border-radius: inherit;
 }
 
-:is([data-slot="input-group"], [data-slot="password-input"]):has(input:is(:autofill, :-webkit-autofill)) [data-slot="input-group-addon"] {
+[data-slot="input-wrapper"]:has(input:is(:autofill, :-webkit-autofill)) [data-slot="input-addon"] {
   color: var(--primary);
 }

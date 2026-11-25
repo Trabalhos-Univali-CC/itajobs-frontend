@@ -5,7 +5,11 @@ export type Vaga = {
   cargo: string;
   descricao: string;
   salario: number | null;
-  tipoContrato: "clt" | "pj" | "estagio" | "temporario" | "aprendiz";
+  salarioMinimo: number | null;
+  salarioMaximo: number | null;
+  modalidade: "presencial" | "hibrido" | "remoto" | null;
+  palavrasChave: string[];
+  tipoContrato: "clt" | "pj" | "estagio" | "temporario" | "aprendiz" | "diaria";
   jornada: "integral" | "meioPeriodo" | "noturno" | "escala";
   bairro: string | null;
   requisitos: string | null;

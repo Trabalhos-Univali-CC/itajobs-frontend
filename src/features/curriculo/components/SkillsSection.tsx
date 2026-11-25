@@ -9,7 +9,7 @@ import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { novoIdLocal, useEstadoCurriculo, useFormularioCurriculo } from "../rascunhoCurriculo";
 import type { Habilidade } from "@/types/curriculo";
-import { ResumeSection } from "./ResumeSection";
+import { EditorSection } from "@/components/form/EditorSection";
 
 type SkillsSectionProps = { value: Habilidade[]; onChange: (habilidades: Habilidade[]) => void };
 
@@ -34,7 +34,7 @@ export function SkillsSection({ value, onChange }: SkillsSectionProps) {
     }
   }, !!texto.trim());
   return (
-    <ResumeSection parte={3} titulo="Competências" descricao="Destaque as habilidades que você usa no trabalho." icon={LuSparkles}>
+    <EditorSection id="parte-3" titulo="Competências" descricao="Destaque as habilidades que você usa no trabalho." icon={LuSparkles}>
       <div className="space-y-4">
         <div className="flex min-h-8 flex-wrap items-center gap-2">
           {value.map((habilidade) => <Badge key={habilidade.id} className="h-auto min-h-8 max-w-full gap-0.5 py-1 pr-1.5 pl-3 text-sm font-semibold"><span className="min-w-0 truncate" title={habilidade.descricao}>{habilidade.descricao}</span><button type="button" className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-primary-foreground/80 transition-colors hover:bg-white/15 hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/70 disabled:opacity-50" disabled={removendo !== null || enviando} aria-label={`Remover ${habilidade.descricao}`} onClick={async () => {
@@ -55,6 +55,6 @@ export function SkillsSection({ value, onChange }: SkillsSectionProps) {
         </form>
         <FormErrorAlert message={erro ?? falha} />
       </div>
-    </ResumeSection>
+    </EditorSection>
   );
 }

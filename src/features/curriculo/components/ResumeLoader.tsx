@@ -15,10 +15,11 @@ type Dados = { candidato: Candidato; curriculo: Curriculo | null };
 export function ResumeLoader({ idCandidato }: { idCandidato: number }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  const carregando = !!idCandidato && !dados && !falha;
+  const idValido = Number.isSafeInteger(idCandidato) && idCandidato > 0;
+  const carregando = idValido && !dados && !falha;
   useEffect(() => {
     const id = idCandidato;
-    if (!id || id < 1) return;
+    if (!idValido) return;
     let ativo = true;
     Promise.all([get<Candidato>(`/api/candidato/${id}`), buscarCurriculo(id)])
       .then(async ([candidato, curriculo]) => {
@@ -34,11 +35,11 @@ export function ResumeLoader({ idCandidato }: { idCandidato: number }) {
         setFalha(error.message);
       });
     return () => { ativo = false; };
-  }, [idCandidato]);
+  }, [idCandidato, idValido]);
   return (
     <div className="space-y-6">
-      <div className="mx-auto max-w-6xl px-6"><FormErrorAlert message={falha} />{carregando && <PageLoading label="Carregando currículo..." />}</div>
-      {dados && <ResumeEditor key={`${dados.candidato.id}-${dados.curriculo?.id ?? "novo"}`} candidato={dados.candidato} curriculo={dados.curriculo} />}
+      <div className="mx-auto max-w-6xl px-6"><FormErrorAlert message={idValido ? falha : "Não foi possível identificar sua conta. Entre novamente para acessar o currículo."} />{carregando && <PageLoading label="Carregando currículo..." />}</div>
+      {idValido && dados && <ResumeEditor key={`${dados.candidato.id}-${dados.curriculo?.id ?? "novo"}`} candidato={dados.candidato} curriculo={dados.curriculo} />}
     </div>
   );
 }

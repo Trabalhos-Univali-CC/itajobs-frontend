@@ -67,6 +67,7 @@ export type Curriculo = {
   id: number;
   idCandidato: number;
   nomeCandidato: string;
+  tituloProfissional: string | null;
   resumo: string | null;
   portfolio: string | null;
   habilidades: Habilidade[];

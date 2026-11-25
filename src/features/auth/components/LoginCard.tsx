@@ -7,12 +7,11 @@ import { FcGoogle } from "react-icons/fc";
 import { LuCircleAlert, LuMail, LuUserPlus } from "react-icons/lu";
 
 import { ItajobsLogo } from "@/components/brand/ItajobsLogo";
-import { IconInputField } from "@/components/form/IconInputField";
+import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
-import { PasswordInput } from "@/components/ui/password-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { texto } from "@/features/auth/authApi";
 import { CampoInvalido, useFormSubmit } from "@/hooks/useFormSubmit";
@@ -79,7 +78,7 @@ export function LoginCard() {
   ) : null;
 
   return (
-    <Card className="relative mt-16 w-full max-w-120 animate-in gap-6 overflow-visible rounded-3xl border-10 border-white/15 bg-clip-padding pt-0 pb-0 shadow-2xl ring-0 duration-500 fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none">
+    <Card className="relative mt-16 w-full max-w-120 gap-6 overflow-visible rounded-3xl border-10 border-white/15 bg-clip-padding pt-0 pb-0 shadow-2xl ring-0 motion-safe:animate-[login-card-enter_500ms_ease-out_both]">
       <ItajobsLogo
         priority
         className="absolute -top-16 left-1/2 w-36 -translate-x-1/2 drop-shadow-[0_12px_18px_rgba(0,0,0,0.45)]"
@@ -99,10 +98,10 @@ export function LoginCard() {
       <CardContent className="flex flex-col gap-6 px-7">
         <form noValidate onSubmit={onSubmit} onInput={() => falha && limparErro()}>
           <FieldGroup className="gap-4">
-            <IconInputField
+            <Input
               id="email"
               label="E-mail"
-              icon={LuMail}
+              icon={<LuMail />}
               type="email"
               autoComplete="username"
               required
@@ -114,12 +113,11 @@ export function LoginCard() {
             <Field>
               <div className="flex items-center justify-between">
                 <FieldLabel htmlFor="senha">Senha</FieldLabel>
-                <button type="button" disabled title="Recuperação de senha em breve." aria-describedby="recuperacao-indisponivel" className="cursor-not-allowed text-sm font-medium text-muted-foreground underline-offset-4 disabled:opacity-60">
+                <Link href="/esqueci-senha" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                   Esqueci a senha
-                </button>
-                <span id="recuperacao-indisponivel" className="sr-only">Recuperação de senha ainda indisponível.</span>
+                </Link>
               </div>
-              <PasswordInput
+              <Input type="password"
                 id="senha"
                 name="senha"
                 autoComplete="current-password"

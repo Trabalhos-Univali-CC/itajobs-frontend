@@ -41,6 +41,7 @@ export function ItajobsLogo({ variant = "emblem", className, priority }: Itajobs
       alt="ItaJobs"
       sizes="128px"
       priority={priority}
+      fetchPriority={priority ? "high" : undefined}
       className={cn("h-auto", className)}
     />
   );

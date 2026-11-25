@@ -40,19 +40,7 @@ async function encaminhar(request: NextRequest, { params }: { params: Promise<{ 
       }
       headers.set("Content-Type", "application/json");
       const dados = { email: credenciais.email.trim().toLowerCase(), senha: credenciais.senha };
-      const [candidato, empresa] = await Promise.all([
-        fetch(`${apiUrl}/api/auth/login`, { ...options, body: JSON.stringify({ ...dados, tipo: "candidato" }) }),
-        fetch(`${apiUrl}/api/auth/login`, { ...options, body: JSON.stringify({ ...dados, tipo: "empresa" }) }),
-      ]);
-      if (candidato.ok && empresa.ok) {
-        await Promise.all([candidato.body?.cancel(), empresa.body?.cancel()]);
-        return NextResponse.json({ mensagem: "Estas credenciais correspondem a duas contas. Use um e-mail diferente em uma delas para acessar sem escolher o perfil." }, { status: 409 });
-      }
-      if (!candidato.ok && candidato.status !== 401) upstream = candidato;
-      else if (!empresa.ok && empresa.status !== 401) upstream = empresa;
-      else upstream = candidato.ok ? candidato : empresa;
-      if (upstream !== candidato) await candidato.body?.cancel();
-      if (upstream !== empresa) await empresa.body?.cancel();
+      upstream = await fetch(`${apiUrl}/api/auth/login`, { ...options, body: JSON.stringify(dados) });
     } else {
       upstream = await fetch(`${apiUrl}/api/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`, {
         ...options,
@@ -61,6 +49,10 @@ async function encaminhar(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (upstream.status >= 300 && upstream.status < 400) {
       return NextResponse.json({ mensagem: "A API redirecionou a conexão. Verifique o endereço configurado no servidor." }, { status: 502 });
+    }
+    if (upstream.status >= 500) {
+      await upstream.body?.cancel();
+      return NextResponse.json({ mensagem: "O serviço está temporariamente indisponível. Tente novamente em instantes." }, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
     }
     let response: NextResponse;
     if (login && upstream.ok) {

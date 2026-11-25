@@ -11,7 +11,7 @@ import { idiomasComuns, niveisIdioma } from "@/features/curriculo/opcoes";
 import { novoIdLocal, useEstadoCurriculo, useFormularioCurriculo } from "../rascunhoCurriculo";
 import type { Idioma, IdiomaCreate, NivelIdioma } from "@/types/curriculo";
 import { ItemCard } from "./ItemCard";
-import { ResumeSection } from "./ResumeSection";
+import { EditorSection } from "@/components/form/EditorSection";
 
 type LanguagesSectionProps = { value: Idioma[]; onChange: (idiomas: Idioma[]) => void };
 
@@ -36,7 +36,7 @@ export function LanguagesSection({ value, onChange }: LanguagesSectionProps) {
   }, !!editando || !!idioma || !!nivel);
 
   return (
-    <ResumeSection parte={7} titulo="Idiomas" descricao="Seja honesto no nível. Ele pode ser testado na entrevista." icon={LuLanguages}>
+    <EditorSection id="parte-7" titulo="Idiomas" descricao="Seja honesto no nível. Ele pode ser testado na entrevista." icon={LuLanguages}>
       <div className="flex flex-col gap-4">
         {value.length === 0 && <p className="text-sm text-muted-foreground">Nenhum idioma cadastrado.</p>}
         {value.map((item) => <ItemCard key={item.id} titulo={item.idioma} subtitulo={niveisIdioma[item.nivel]} onRemove={async () => {
@@ -56,6 +56,6 @@ export function LanguagesSection({ value, onChange }: LanguagesSectionProps) {
         </form>
         <FormErrorAlert message={erro ?? falha} />
       </div>
-    </ResumeSection>
+    </EditorSection>
   );
 }

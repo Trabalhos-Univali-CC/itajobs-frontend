@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { LuFolderKanban, LuPlus, LuType } from "react-icons/lu";
-import { IconInputField } from "@/components/form/IconInputField";
+import { Input } from "@/components/ui/input";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { novoIdLocal, useEstadoCurriculo, useFormularioCurriculo } from "../rascunhoCurriculo";
 import type { Projeto, ProjetoCreate } from "@/types/curriculo";
 import { ItemCard } from "./ItemCard";
-import { ResumeSection } from "./ResumeSection";
+import { EditorSection } from "@/components/form/EditorSection";
 
 type ProjectsSectionProps = { value: Projeto[]; onChange: (projetos: Projeto[]) => void };
 
@@ -30,7 +30,7 @@ export function ProjectsSection({ value, onChange }: ProjectsSectionProps) {
   }, !!editando);
 
   return (
-    <ResumeSection parte={5} titulo="Projetos e atividades" descricao="Trabalhos acadêmicos, voluntariado, eventos e projetos pessoais que mostram o que você sabe fazer." icon={LuFolderKanban} opcional>
+    <EditorSection id="parte-5" titulo="Projetos e atividades" descricao="Trabalhos acadêmicos, voluntariado, eventos e projetos pessoais que mostram o que você sabe fazer." icon={LuFolderKanban} opcional>
       <div className="flex flex-col gap-4">
         {value.length === 0 && <p className="text-sm text-muted-foreground">Nenhum projeto ou atividade cadastrado.</p>}
         {value.map((projeto) => <ItemCard key={projeto.id} titulo={projeto.titulo} onRemove={async () => {
@@ -45,7 +45,7 @@ export function ProjectsSection({ value, onChange }: ProjectsSectionProps) {
         </ItemCard>)}
         <form id="projetos" ref={formRef} key={editando?.id ?? "novo"} onSubmit={onSubmit} className="rounded-xl border p-4 sm:p-5">
           <fieldset disabled={enviando || removendo !== null} className="grid gap-4">
-            <IconInputField id="projeto-titulo" name="titulo" label="Título" icon={LuType} required minLength={2} maxLength={100} defaultValue={editando?.titulo} placeholder="Ex.: Voluntário na Marejada" />
+            <Input id="projeto-titulo" name="titulo" label="Título" icon={<LuType />} required minLength={2} maxLength={100} defaultValue={editando?.titulo} placeholder="Ex.: Voluntário na Marejada" />
             <Field><FieldLabel htmlFor="projeto-descricao">Descrição do projeto</FieldLabel><Textarea id="projeto-descricao" name="descricao" rows={3} maxLength={1000} defaultValue={editando?.descricao ?? ""} placeholder="O que você fez, com quais ferramentas e qual foi o resultado." /></Field>
             <SubmitButton pending={enviando} pendingLabel="Adicionando..." icon={LuPlus} variant={editando ? "default" : "outline"} className="h-auto min-h-11 w-full border-dashed py-2 whitespace-normal">{editando ? "Aplicar alterações" : "Adicionar projeto ou atividade"}</SubmitButton>
             {editando && <Button type="button" variant="ghost" disabled={enviando} onClick={() => { formRef.current?.reset(); setEditando(null); }}>Cancelar edição do projeto</Button>}
@@ -53,6 +53,6 @@ export function ProjectsSection({ value, onChange }: ProjectsSectionProps) {
         </form>
         <FormErrorAlert message={erro ?? falha} />
       </div>
-    </ResumeSection>
+    </EditorSection>
   );
 }
