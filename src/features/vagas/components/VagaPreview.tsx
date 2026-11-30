@@ -1,20 +1,22 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { LuArrowUpRight, LuBanknote, LuBriefcaseBusiness, LuBuilding2, LuCheck, LuClock3, LuMapPin } from "react-icons/lu";
+import { LuArrowUpRight, LuBanknote, LuBriefcaseBusiness, LuBuilding2, LuCalendarDays, LuCheck, LuClock3, LuMapPin } from "react-icons/lu";
 import { Card } from "@/components/ui/card";
 import type { Vaga } from "@/types/vaga";
 import { separarTopicos } from "@/utils/utils";
-import { contratos, jornadas, modalidades, remuneracao } from "../opcoes";
+import { contratos, formatarVencimento, jornadas, modalidades, remuneracao } from "../opcoes";
 import { CompanyImage } from "@/features/empresas/components/CompanyImage";
+import { VagaShareAction } from "./VagaShareAction";
 
 type VagaPreviewProps = {
-  vaga: Partial<Pick<Vaga, "idEmpresa" | "cargo" | "nomeEmpresa" | "descricao" | "salario" | "salarioMinimo" | "salarioMaximo" | "modalidade" | "palavrasChave" | "bairro" | "requisitos" | "tipoContrato" | "jornada">>;
+  vaga: Partial<Vaga>;
   children?: ReactNode;
   mostrarLinkEmpresa?: boolean;
 };
 
 export function VagaPreview({ vaga, children, mostrarLinkEmpresa = false }: VagaPreviewProps) {
   const requisitos = separarTopicos(vaga.requisitos ?? "");
+  const vencimento = formatarVencimento(vaga.expiraEm);
 
   return (
     <Card className="gap-0 overflow-hidden rounded-2xl border border-primary/15 p-0 shadow-md shadow-primary/5 ring-0">
@@ -30,11 +32,15 @@ export function VagaPreview({ vaga, children, mostrarLinkEmpresa = false }: Vaga
           </div>
           <CompanyImage idEmpresa={vaga.idEmpresa} alt={`Logo de ${vaga.nomeEmpresa ?? "sua empresa"}`} className="size-16 rounded-xl border border-white/20 bg-card sm:size-20" />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium"><LuBriefcaseBusiness aria-hidden className="size-3.5 text-secondary" />{contratos.find(({ value }) => value === vaga.tipoContrato)?.label ?? "Contrato a definir"}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium"><LuClock3 aria-hidden className="size-3.5 text-secondary" />{jornadas.find(({ value }) => value === vaga.jornada)?.label ?? "Jornada a definir"}</span>
-          {vaga.modalidade && <span className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium">{modalidades.find((item) => item.value === vaga.modalidade)?.label ?? vaga.modalidade}</span>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium"><LuBriefcaseBusiness aria-hidden className="size-3.5 text-secondary" />{contratos.find(({ value }) => value === vaga.tipoContrato)?.label ?? "Contrato a definir"}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium"><LuClock3 aria-hidden className="size-3.5 text-secondary" />{jornadas.find(({ value }) => value === vaga.jornada)?.label ?? "Jornada a definir"}</span>
+            {vaga.modalidade && <span className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium">{modalidades.find((item) => item.value === vaga.modalidade)?.label ?? vaga.modalidade}</span>}
+          </div>
+          {vaga.id != null && <VagaShareAction key={vaga.id} idVaga={vaga.id} cargo={vaga.cargo} />}
         </div>
+        {vencimento && <p className="flex items-center gap-2 text-xs text-primary-foreground/80"><LuCalendarDays aria-hidden className="size-4 shrink-0 text-secondary" />Prazo da vaga até <time dateTime={vaga.expiraEm ?? undefined}>{vencimento}</time></p>}
       </div>
       <div className="space-y-6 p-5 sm:p-6">
         <div className="flex items-center gap-3 rounded-xl border border-primary/10 bg-accent/60 p-4">

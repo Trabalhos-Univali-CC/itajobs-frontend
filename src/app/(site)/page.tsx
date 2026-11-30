@@ -2,9 +2,9 @@
 
 import { CardSkeleton } from "@/components/ui/card-skeleton";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Slider } from "@base-ui/react/slider";
-import { LuSearch, LuMapPin, LuSlidersHorizontal, LuTags, LuX } from "react-icons/lu";
+import { LuSearch, LuMapPin, LuSlidersHorizontal, LuX } from "react-icons/lu";
 import { PageHero } from "@/components/layout/PageHero";
 import { Input } from "@/components/ui/input";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
@@ -17,11 +17,20 @@ import { bairros } from "@/features/auth/bairros";
 import { VagaCard } from "@/features/vagas/components/VagaCard";
 import { VagaPreview } from "@/features/vagas/components/VagaPreview";
 import { VagaActions } from "@/features/vagas/components/VagaActions";
-import { get } from "@/lib/api";
+import { FiltroMultiploVagas } from "@/features/vagas/components/FiltroMultiploVagas";
+import { VagasPagination } from "@/features/vagas/components/VagasPagination";
+import { criarBuscaVagas } from "@/features/vagas/buscaVagas";
 import { contratos, modalidades } from "@/features/vagas/opcoes";
 import type { Vaga, Pagina } from "@/types/vaga";
 
-const filtrosIniciais = { cargo: "", bairro: "", salarioMinimo: "", salarioMaximo: "", tipoContrato: "", modalidade: "", palavraChave: "" };
+const filtrosIniciais = {
+  cargo: "",
+  bairro: "",
+  salarioMinimo: "",
+  salarioMaximo: "",
+  tiposContrato: [] as Vaga["tipoContrato"][],
+  modalidades: [] as NonNullable<Vaga["modalidade"]>[],
+};
 const salarioLimite = 20000;
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const opcoesBairro = [{ value: null, label: "Todos os bairros" }, ...bairros.map((bairro) => ({ value: bairro, label: bairro }))];
@@ -35,8 +44,13 @@ export default function Home() {
   const [idSelecionado, setIdSelecionado] = useState<number | null>(null);
   const detalhesRef = useRef<HTMLElement>(null);
   const colunaDetalhesRef = useRef<HTMLDivElement>(null);
-  const [consultaAtual, setConsultaAtual] = useState<{ filtros: string | null; pagina: number }>({ filtros: null, pagina: 1 });
-  const pagina = consultaAtual.pagina;
+  const tituloResultadosRef = useRef<HTMLHeadingElement>(null);
+  const voltarAosResultados = useRef(false);
+  const [consultaAtual, setConsultaAtual] = useState<{ filtros: URLSearchParams | null; pagina: number }>({ filtros: null, pagina: 1 });
+  const buscaAplicada = useMemo(
+    () => consultaAtual.filtros ? criarBuscaVagas(consultaAtual.filtros) : null,
+    [consultaAtual.filtros],
+  );
   const vagas = resultado?.itens ?? [];
   const vagaSelecionada = vagas.find((vaga) => vaga.id === idSelecionado) ?? vagas[0];
   const indiceSelecionado = vagas.findIndex((vaga) => vaga.id === vagaSelecionada?.id);
@@ -45,16 +59,22 @@ export default function Home() {
 
   useEffect(() => {
     let ativo = true;
-    const consulta = new URLSearchParams(consultaAtual.filtros ?? "");
+    const inicial = new URLSearchParams();
     const empresa = new URLSearchParams(window.location.search).get("empresa");
-    if (consultaAtual.filtros === null && empresa) consulta.set("idEmpresa", empresa);
-    consulta.set("pagina", String(consultaAtual.pagina));
-    get<Pagina<Vaga>>(`/api/vaga?${consulta}`)
+    if (empresa) inicial.set("idEmpresa", empresa);
+    const buscar = buscaAplicada ?? criarBuscaVagas(inicial);
+    buscar(consultaAtual.pagina)
       .then((dados) => { if (ativo) { setResultado(dados); setIdSelecionado(dados.itens[0]?.id ?? null); setFalha(null); } })
       .catch((error) => { if (ativo) setFalha(error.message); })
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [consultaAtual]);
+  }, [buscaAplicada, consultaAtual.pagina]);
+
+  useEffect(() => {
+    if (carregando || !voltarAosResultados.current) return;
+    voltarAosResultados.current = false;
+    tituloResultadosRef.current?.focus();
+  }, [carregando]);
 
   useEffect(() => {
     const coluna = colunaDetalhesRef.current;
@@ -83,18 +103,18 @@ export default function Home() {
         <Card className="gap-0 rounded-2xl border border-primary/10 p-5 shadow-sm ring-0 sm:p-6">
           <form id="busca-vagas" onSubmit={(event) => {
             event.preventDefault();
+            voltarAosResultados.current = false;
             const consulta = new URLSearchParams();
-            const empresa = consultaAtual.filtros === null ? new URLSearchParams(window.location.search).get("empresa") : new URLSearchParams(consultaAtual.filtros).get("idEmpresa");
+            const empresa = consultaAtual.filtros === null ? new URLSearchParams(window.location.search).get("empresa") : consultaAtual.filtros.get("idEmpresa");
             if (empresa) consulta.set("idEmpresa", empresa);
             if (filtros.cargo.trim()) consulta.set("cargo", filtros.cargo.trim());
             if (filtros.bairro) consulta.set("bairro", filtros.bairro);
             if (filtros.salarioMinimo) consulta.set("salarioMinimo", filtros.salarioMinimo);
             if (filtros.salarioMaximo) consulta.set("salarioMaximo", filtros.salarioMaximo);
-            if (filtros.tipoContrato) consulta.set("tipoContrato", filtros.tipoContrato);
-            if (filtros.modalidade) consulta.set("modalidade", filtros.modalidade);
-            if (filtros.palavraChave.trim()) consulta.set("palavraChave", filtros.palavraChave.trim());
+            for (const tipo of filtros.tiposContrato) consulta.append("tipoContrato", tipo);
+            for (const modalidade of filtros.modalidades) consulta.append("modalidade", modalidade);
             setFalha(null);
-            setConsultaAtual({ filtros: consulta.toString(), pagina: 1 });
+            setConsultaAtual({ filtros: consulta, pagina: 1 });
             setCarregando(true);
           }} className="flex flex-col gap-5">
             <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_14rem] lg:grid-cols-[minmax(0,1fr)_14rem_auto]">
@@ -104,15 +124,15 @@ export default function Home() {
                 <Button type="button" variant="outline" aria-label="Filtro" title="Filtro" aria-expanded={filtrosAbertos} aria-controls="filtros-vagas" onClick={() => setFiltrosAbertos((abertos) => !abertos)} className="relative gap-2 aria-expanded:border-primary/30 aria-expanded:bg-accent aria-expanded:text-primary">
                   <LuSlidersHorizontal aria-hidden className="size-4" />
                   Filtro
-                  {(filtros.salarioMinimo || filtros.salarioMaximo || filtros.tipoContrato || filtros.modalidade || filtros.palavraChave) && <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-secondary ring-2 ring-card" />}
+                  {(filtros.salarioMinimo || filtros.salarioMaximo || filtros.tiposContrato.length > 0 || filtros.modalidades.length > 0) && <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-secondary ring-2 ring-card" />}
                 </Button>
                 <SubmitButton pending={carregando} pendingLabel="Buscando..." icon={LuSearch}>Buscar</SubmitButton>
               </div>
             </div>
             {filtrosAbertos && <section id="filtros-vagas" aria-labelledby="titulo-filtros-vagas" className="animate-in space-y-5 border-t border-primary/10 pt-5 duration-150 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
               <h2 id="titulo-filtros-vagas" className="flex items-center gap-2 text-sm font-semibold text-primary"><LuSlidersHorizontal aria-hidden className="size-4" />Filtros de vagas</h2>
-              <div className="grid min-w-0 items-start gap-6 sm:grid-cols-2">
-                <Slider.Root value={[Number(filtros.salarioMinimo) || 0, filtros.salarioMaximo ? Number(filtros.salarioMaximo) : salarioLimite]} min={0} max={salarioLimite} step={100} largeStep={1000} thumbCollisionBehavior="none" thumbAlignment="edge" onValueChange={([minimo, maximo]) => setFiltros((atuais) => ({ ...atuais, salarioMinimo: minimo > 0 ? String(minimo) : "", salarioMaximo: maximo < salarioLimite ? String(maximo) : "" }))} className="min-w-0">
+              <div className="grid min-w-0 items-start gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)_minmax(0,1fr)]">
+                <Slider.Root value={[Number(filtros.salarioMinimo) || 0, filtros.salarioMaximo ? Number(filtros.salarioMaximo) : salarioLimite]} min={0} max={salarioLimite} step={100} largeStep={1000} thumbCollisionBehavior="none" thumbAlignment="edge" onValueChange={([minimo, maximo]) => setFiltros((atuais) => ({ ...atuais, salarioMinimo: minimo > 0 ? String(minimo) : "", salarioMaximo: maximo < salarioLimite ? String(maximo) : "" }))} className="min-w-0 sm:col-span-2 sm:max-w-sm lg:col-span-1">
                   <Slider.Label className="mb-3 block text-sm font-medium">Faixa salarial</Slider.Label>
                   <div className="flex items-center justify-between gap-3 text-sm font-medium text-primary"><span>{filtros.salarioMinimo ? moeda.format(Number(filtros.salarioMinimo)) : "Sem mínimo"}</span><span>{filtros.salarioMaximo ? moeda.format(Number(filtros.salarioMaximo)) : "Sem limite"}</span></div>
                   <Slider.Control className="relative flex h-11 w-full touch-none items-center select-none">
@@ -124,16 +144,28 @@ export default function Home() {
                   </Slider.Control>
                 </Slider.Root>
 
-                <Field><FieldLabel htmlFor="filtro-contrato">Tipo de contrato</FieldLabel><Select items={[{ value: "", label: "Todos os contratos" }, ...contratos]} value={filtros.tipoContrato} onValueChange={(value) => setFiltros({ ...filtros, tipoContrato: value ?? "" })}><SelectTrigger id="filtro-contrato" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="">Todos os contratos</SelectItem>{contratos.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></Field>
-                <Input id="palavras-chave" label="Palavra-chave" icon={<LuTags />} maxLength={100} value={filtros.palavraChave} onChange={(event) => setFiltros({ ...filtros, palavraChave: event.target.value })} placeholder="Ex.: logística" />
-                <Field><FieldLabel htmlFor="filtro-modalidade">Modalidade</FieldLabel><Select items={[{ value: "", label: "Todas as modalidades" }, ...modalidades]} value={filtros.modalidade} onValueChange={(value) => setFiltros({ ...filtros, modalidade: value ?? "" })}><SelectTrigger id="filtro-modalidade" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="">Todas as modalidades</SelectItem>{modalidades.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></Field>
+                <FiltroMultiploVagas
+                  id="filtro-contrato"
+                  label="Tipo de contrato"
+                  opcoes={contratos}
+                  selecionados={filtros.tiposContrato}
+                  onChange={(tiposContrato) => setFiltros((atuais) => ({ ...atuais, tiposContrato }))}
+                />
+                <FiltroMultiploVagas
+                  id="filtro-modalidade"
+                  label="Modalidade"
+                  opcoes={modalidades}
+                  selecionados={filtros.modalidades}
+                  onChange={(selecionadas) => setFiltros((atuais) => ({ ...atuais, modalidades: selecionadas }))}
+                />
               </div>
               <div className="grid grid-cols-2 gap-3 border-t border-primary/10 pt-4 sm:flex sm:justify-end">
                 <Button type="button" variant="outline" className="w-full gap-2 sm:w-auto" onClick={() => {
+                  voltarAosResultados.current = false;
                   setFiltros(filtrosIniciais);
                   setFalha(null);
                   setCarregando(true);
-                  setConsultaAtual({ filtros: "", pagina: 1 });
+                  setConsultaAtual({ filtros: new URLSearchParams(), pagina: 1 });
                   router.replace("/", { scroll: false });
                 }}><LuX aria-hidden className="size-4" />Limpar filtros</Button>
                 <SubmitButton form="busca-vagas" pending={carregando} pendingLabel="Aplicando..." icon={LuSearch} className="w-full sm:w-auto">Aplicar</SubmitButton>
@@ -144,7 +176,7 @@ export default function Home() {
         <FormErrorAlert message={falha} />
         {carregando ? <CardSkeleton label="Carregando vagas..." count={4} className="lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]" /> : falha ? null : vagas.length === 0 ? <div role="status" className="rounded-2xl border border-dashed border-primary/15 bg-muted/20 px-5 py-8 text-center"><LuSearch aria-hidden className="mx-auto size-7 text-primary/40" /><p className="mt-3 font-medium">Nenhuma vaga encontrada.</p><p className="mt-0.5 text-sm text-muted-foreground">Tente outro cargo, bairro ou faixa salarial.</p></div> : (
           <section aria-labelledby="titulo-resultados-vagas" className="min-w-0 space-y-4">
-            <h2 id="titulo-resultados-vagas" className="font-semibold">{resultado?.total} {resultado?.total === 1 ? "vaga encontrada" : "vagas encontradas"}</h2>
+            <h2 id="titulo-resultados-vagas" ref={tituloResultadosRef} tabIndex={-1} className="scroll-mt-32 font-semibold outline-none">{resultado?.total} {resultado?.total === 1 ? "vaga encontrada" : "vagas encontradas"}</h2>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:gap-x-6">
               {vagas.map((vaga, indice) => (
                 <div key={vaga.id} style={{ order: indice * 2 }} className="min-w-0 lg:col-start-1">
@@ -174,7 +206,18 @@ export default function Home() {
             </div>
           </section>
         )}
-        {!falha && resultado && resultado.totalPaginas > 1 && <div className="flex items-center justify-center gap-4"><Button variant="outline" disabled={carregando || pagina <= 1} onClick={() => { setCarregando(true); setConsultaAtual({ ...consultaAtual, pagina: pagina - 1 }); }}>Anterior</Button><span className="text-sm">Página {resultado.pagina} de {resultado.totalPaginas}</span><Button variant="outline" disabled={carregando || pagina >= resultado.totalPaginas} onClick={() => { setCarregando(true); setConsultaAtual({ ...consultaAtual, pagina: pagina + 1 }); }}>Próxima</Button></div>}
+        {!falha && resultado && resultado.totalPaginas > 1 && (
+          <VagasPagination
+            pagina={resultado.pagina}
+            totalPaginas={resultado.totalPaginas}
+            carregando={carregando}
+            onChange={(destino) => {
+              voltarAosResultados.current = true;
+              setCarregando(true);
+              setConsultaAtual((consulta) => ({ ...consulta, pagina: destino }));
+            }}
+          />
+        )}
       </div>
     </main>
   );

@@ -40,6 +40,16 @@ export type Empresa = {
   sobre: string | null;
   site: string | null;
   linkedin: string | null;
+  localizacaoComprovada?: boolean;
+};
+
+export type ComprovanteEmpresa = {
+  nome: string;
+  contentType: string;
+  tamanho: number;
+  enviadoEm: string;
+  status: "emAnalise" | "aprovado" | "recusado";
+  analisadoEm: string | null;
 };
 
 export type ImagemEmpresa = {
@@ -54,7 +64,7 @@ export type ImagemEmpresa = {
 
 export type CandidatoCreate = Omit<Candidato, "id" | "idCurriculo"> & { senha?: string };
 
-export type EmpresaCreate = Omit<Empresa, "id" | "nota" | "totalAvaliacoes"> & { senha?: string };
+export type EmpresaCreate = Omit<Empresa, "id" | "nota" | "totalAvaliacoes" | "localizacaoComprovada"> & { senha?: string };
 
 export type AvaliacaoEmpresa = {
   idEmpresa: number;

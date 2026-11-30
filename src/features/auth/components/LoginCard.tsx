@@ -16,9 +16,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { texto } from "@/features/auth/authApi";
 import { CampoInvalido, useFormSubmit } from "@/hooks/useFormSubmit";
 import { ApiError, post } from "@/lib/api";
+import { destinoAposLogin } from "@/lib/redirecionamento";
 import type { UsuarioLogado } from "@/types/usuario";
 
-export function LoginCard() {
+export function LoginCard({ proximo }: { proximo?: string | null } = {}) {
   const router = useRouter();
   const [tooltip, setTooltip] = useState<{ id: number; aberto: boolean } | null>(null);
 
@@ -37,7 +38,7 @@ export function LoginCard() {
 
     try {
       const { usuario } = await post<{ usuario: UsuarioLogado }>("/api/auth/login", { email: email.toLowerCase(), senha: password });
-      router.replace(usuario.tipo === "empresa" ? "/painel/vagas" : "/");
+      router.replace(destinoAposLogin(usuario.tipo, proximo));
       router.refresh();
     } catch (error) {
       throw error instanceof ApiError && error.status === 401 ? new CampoInvalido("senha", error.message) : error;

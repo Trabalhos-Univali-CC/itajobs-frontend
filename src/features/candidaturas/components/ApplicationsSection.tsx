@@ -11,7 +11,7 @@ import { useUsuario } from "@/features/auth/sessionContext";
 import { del, get } from "@/lib/api";
 import type { Candidatura } from "@/types/vaga";
 import { cn } from "@/utils/utils";
-import { situacoesCandidatura as situacoes } from "../opcoes";
+import { candidaturaEncerrada, situacoesCandidatura as situacoes } from "../opcoes";
 
 export function ApplicationsSection() {
   const usuario = useUsuario();
@@ -24,7 +24,7 @@ export function ApplicationsSection() {
   useEffect(() => {
     let ativo = true;
     get<Candidatura[]>(`/api/candidato/${usuario.id}/candidaturas`)
-      .then((dados) => { if (ativo) setCandidaturas(dados); })
+      .then((dados) => { if (ativo) { setCandidaturas(dados); setFalha(null); } })
       .catch((error) => { if (ativo) setFalha(error.message); })
       .finally(() => { if (ativo) setAtualizando(false); });
     return () => { ativo = false; };
@@ -64,13 +64,15 @@ export function ApplicationsSection() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
             <Link href={`/vagas/${item.idVaga}?origem=candidaturas`} className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>Ver vaga<LuArrowUpRight aria-hidden className="size-4" /></Link>
-            <ConfirmationDialog variant="destructive" title="Cancelar candidatura?" description={`Você deixará de participar da seleção para ${item.cargo}, na empresa ${item.nomeEmpresa}.`} confirmLabel="Sim, cancelar candidatura" pendingLabel="Cancelando..." trigger={<Button type="button" variant="ghost" disabled={cancelando !== null || atualizando} className="gap-2 text-destructive/85 hover:bg-destructive/5 hover:text-destructive">{cancelando === item.idVaga ? <LuLoaderCircle aria-hidden className="size-4 animate-spin" /> : <LuX aria-hidden className="size-4" />}Cancelar candidatura</Button>} onConfirm={async () => {
+            {!candidaturaEncerrada(item.status) && <ConfirmationDialog variant="destructive" title="Cancelar candidatura?" description={`Você deixará de participar da seleção para ${item.cargo}, na empresa ${item.nomeEmpresa}. A candidatura ficará no histórico e não poderá ser reenviada.`} confirmLabel="Sim, cancelar candidatura" pendingLabel="Cancelando..." trigger={<Button type="button" variant="ghost" disabled={cancelando !== null || atualizando} className="gap-2 text-destructive/85 hover:bg-destructive/5 hover:text-destructive">{cancelando === item.idVaga ? <LuLoaderCircle aria-hidden className="size-4 animate-spin" /> : <LuX aria-hidden className="size-4" />}Cancelar candidatura</Button>} onConfirm={async () => {
               setCancelando(item.idVaga);
               try {
                 await del(`/api/vaga/${item.idVaga}/candidaturas/${usuario.id}`);
-                setCandidaturas((atuais) => atuais?.filter((candidatura) => candidatura.idVaga !== item.idVaga) ?? null);
+                const dataStatus = new Date().toISOString();
+                setCandidaturas((atuais) => atuais?.map((candidatura) => candidatura.idVaga === item.idVaga ? { ...candidatura, status: "retirada", dataStatus } : candidatura) ?? null);
+                setVersao((atual) => atual + 1);
               } finally { setCancelando(null); }
-            }} />
+            }} />}
           </div>
         </article>)}
       </div>

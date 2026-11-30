@@ -17,17 +17,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { useFormSubmit } from "@/hooks/useFormSubmit";
-import { post, put } from "@/lib/api";
+import { post } from "@/lib/api";
 import type { Vaga, VagaCreate } from "@/types/vaga";
 import { cn, separarTopicos } from "@/utils/utils";
-import { contratos, jornadas, modalidades, moeda } from "../opcoes";
+import { contratos, jornadas, modalidades, moeda, prazoVaga } from "../opcoes";
 import { VagaPreview } from "./VagaPreview";
 
-type VagaFormProps = { vaga?: Vaga; onSave?: (vaga: Vaga) => void };
+type VagaFormProps =
+  | { vaga: Vaga; salvarEdicao: (dados: VagaCreate) => Promise<Vaga>; bloqueado: boolean }
+  | { vaga?: never; salvarEdicao?: never; bloqueado?: never };
 
 const salarioMinimo = 0.01;
 
-export function VagaForm({ vaga, onSave }: VagaFormProps) {
+export function VagaForm({ vaga, salvarEdicao, bloqueado }: VagaFormProps) {
   const router = useRouter();
   const usuario = useUsuario();
   const formularioId = `formulario-vaga-${vaga?.id ?? "nova"}`;
@@ -70,12 +72,16 @@ export function VagaForm({ vaga, onSave }: VagaFormProps) {
       bairro: String(form.get("bairro") ?? "").trim() || null,
       requisitos: requisitosAtuais.join("\n") || null,
     };
-    const salva = vaga ? await put<Vaga>(`/api/vaga/${vaga.id}`, dados) : await post<Vaga>("/api/vaga", dados);
+    if (!vaga) {
+      const prazo = Number(form.get("prazoDias"));
+      if (!Number.isInteger(prazo) || prazo < prazoVaga.minimo || prazo > prazoVaga.maximo) throw new Error("Informe um prazo de 1 a 90 dias.");
+      dados.prazoDias = prazo;
+    }
+    const salva = salvarEdicao ? await salvarEdicao(dados) : await post<Vaga>("/api/vaga", dados);
     setRequisitos(separarTopicos(salva.requisitos ?? ""));
     setTextoRequisito("");
     setErroRequisito(null);
     setBairro(salva.bairro ?? "");
-    onSave?.(salva);
     if (!vaga) router.push(`/painel/vagas/${salva.id}`);
   });
 
@@ -92,6 +98,7 @@ export function VagaForm({ vaga, onSave }: VagaFormProps) {
             </div>
             <Field><FieldLabel htmlFor="modalidade">Modalidade</FieldLabel><Select items={[{ value: null, label: "Não informada" }, ...modalidades]} value={modalidade} onValueChange={(value) => setModalidade(value)} disabled={enviando}><SelectTrigger id="modalidade" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={null}>Não informada</SelectItem>{modalidades.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></Field>
             <Field className="min-w-0"><FieldLabel htmlFor="bairro">Bairro</FieldLabel><Select items={opcoesBairro} name="bairro" value={bairro} onValueChange={(value) => setBairro(value ?? "")} disabled={enviando}><SelectTrigger id="bairro" className="w-full"><LuMapPin /><SelectValue /></SelectTrigger><SelectContent>{opcoesBairro.map((opcao) => <SelectItem key={opcao.value} value={opcao.value}>{opcao.label}</SelectItem>)}</SelectContent></Select><FieldDescription className="text-xs">Selecione o local da vaga ou use o bairro cadastrado da empresa.</FieldDescription></Field>
+            {!vaga && <Input id="prazoDias" name="prazoDias" label="Prazo de publicação (dias)" icon={<LuClock3 />} type="number" inputMode="numeric" min={prazoVaga.minimo} max={prazoVaga.maximo} step={1} defaultValue={prazoVaga.padrao} required description="A vaga encerra automaticamente ao fim do prazo, que vai de 1 a 90 dias." />}
           </Card>
 
           <Card className="gap-5 p-5 shadow-sm ring-primary/10 sm:p-6">
@@ -148,11 +155,11 @@ export function VagaForm({ vaga, onSave }: VagaFormProps) {
       <aside aria-label="Prévia da vaga" className="min-w-0 space-y-3 lg:sticky lg:top-24">
         <FormErrorAlert message={erro} />
         <div className="flex flex-col gap-2">
-          <SubmitButton form={formularioId} pending={enviando} pendingLabel="Salvando..." icon={vaga ? LuSave : LuSend} size="lg" className="w-full">{vaga ? "Salvar alterações" : "Publicar vaga"}</SubmitButton>
+          <SubmitButton form={formularioId} pending={enviando} disabled={bloqueado} pendingLabel="Salvando..." icon={vaga ? LuSave : LuSend} size="lg" className="w-full">{vaga ? "Salvar alterações" : "Publicar vaga"}</SubmitButton>
           <Link href="/painel/vagas" className={cn(buttonVariants({ variant: "outline" }), "w-full gap-2")}><LuArrowLeft aria-hidden className="size-4" />Voltar ao painel</Link>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-1"><h2 className="flex items-center gap-2 text-sm font-semibold text-primary"><LuEye aria-hidden className="size-4" />Prévia da vaga</h2><span className="rounded-md border border-primary/10 bg-accent/60 px-2 py-1 text-[10px] font-medium text-primary/70">{vaga ? "Antes de salvar" : "Antes de publicar"}</span></div>
-        <VagaPreview vaga={{ idEmpresa: usuario.id, modalidade, palavrasChave: palavrasAtuais, salarioMinimo: modoSalario === "faixa" && faixaMinima ? Number(faixaMinima) : null, salarioMaximo: modoSalario === "faixa" && faixaMaxima ? Number(faixaMaxima) : null, cargo, descricao, nomeEmpresa: usuario.nome, tipoContrato: tipoContrato || undefined, jornada: jornada || undefined, bairro, requisitos: requisitosAtuais.join("\n"), salario: modoSalario === "combinar" ? null : modoSalario === "fixo" && salario ? Number(salario) : undefined }} />
+        <VagaPreview vaga={{ idEmpresa: usuario.id, expiraEm: vaga?.expiraEm, modalidade, palavrasChave: palavrasAtuais, salarioMinimo: modoSalario === "faixa" && faixaMinima ? Number(faixaMinima) : null, salarioMaximo: modoSalario === "faixa" && faixaMaxima ? Number(faixaMaxima) : null, cargo, descricao, nomeEmpresa: usuario.nome, tipoContrato: tipoContrato || undefined, jornada: jornada || undefined, bairro, requisitos: requisitosAtuais.join("\n"), salario: modoSalario === "combinar" ? null : modoSalario === "fixo" && salario ? Number(salario) : undefined }} />
       </aside>
     </div>
   );

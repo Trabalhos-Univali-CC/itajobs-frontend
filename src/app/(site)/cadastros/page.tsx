@@ -45,14 +45,19 @@ export default function CadastrosPage() {
   }, [usuario.tipo]);
 
   const termo = normalizarTexto(busca);
-  const candidatosFiltrados = candidatos.filter((candidato) => candidato.idCurriculo !== null && (!bairroSelecionado || normalizarTexto(candidato.endereco.bairro ?? "") === normalizarTexto(bairroSelecionado)) && normalizarTexto(`${candidato.nome} ${candidato.sobrenome} ${candidato.endereco.bairro ?? ""} ${candidato.endereco.cidade}`).includes(termo));
+  const bairroFiltro = normalizarTexto(bairroSelecionado);
+  const candidatosFiltrados = candidatos.filter((candidato) => {
+    const bairro = candidato.endereco.bairro ?? "";
+    if (bairroFiltro && normalizarTexto(bairro) !== bairroFiltro) return false;
+    return normalizarTexto(`${candidato.nome} ${candidato.sobrenome} ${bairro} ${candidato.endereco.cidade}`).includes(termo);
+  });
   const opcoesBairro = [{ value: "", label: "Todos os bairros" }, ...Array.from(new Set([...bairros, ...candidatos.flatMap((candidato) => candidato.endereco.bairro?.trim() ? [candidato.endereco.bairro.trim()] : [])])).sort((a, b) => a.localeCompare(b, "pt-BR")).map((bairro) => ({ value: bairro, label: bairro }))];
   const empresasFiltradas = empresas.filter((empresa) => normalizarTexto(`${empresa.nome} ${empresa.razaoSocial ?? ""} ${empresa.ramoAtuacao ?? ""} ${empresa.endereco.bairro ?? ""} ${empresa.endereco.cidade}`).includes(termo));
   const pesquisaId = usuario.tipo === "empresa" ? "pesquisa-candidatos" : "pesquisa-empresas";
 
   return (
     <main className="flex-1 bg-background pb-16">
-      <PageHero title={usuario.tipo === "empresa" ? "Candidatos" : "Avaliações de empresas"} description={usuario.tipo === "empresa" ? "Encontre candidatos em Itajaí que já cadastraram seus currículos." : "Conheça as empresas, confira suas avaliações e veja as vagas disponíveis."} />
+      <PageHero title={usuario.tipo === "empresa" ? "Candidatos" : "Avaliações de empresas"} description={usuario.tipo === "empresa" ? "Encontre candidatos em Itajaí e consulte seus perfis e contatos." : "Conheça as empresas, confira suas avaliações e veja as vagas disponíveis."} />
       <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
         <FormErrorAlert message={erro} />
         <section className="min-w-0 space-y-5" aria-labelledby="titulo-cadastros">
@@ -89,7 +94,7 @@ export default function CadastrosPage() {
           </div>}
           {usuario.tipo === "empresa" ? <>
             {carregando && <CardSkeleton count={6} label="Carregando candidatos..." className="sm:grid-cols-2 lg:grid-cols-3" />}
-            {!carregando && !erro && candidatosFiltrados.length === 0 && <div role="status" className="rounded-2xl border border-dashed border-primary/15 bg-muted/20 px-6 py-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent text-primary/50"><LuUsersRound aria-hidden className="size-6" /></span><p className="mt-3 font-semibold text-primary">{termo || bairroSelecionado ? "Nenhum candidato com esse perfil" : "Nenhum candidato com currículo"}</p><p className="mt-1 text-sm text-muted-foreground">{termo || bairroSelecionado ? "Tente outro termo ou bairro, ou limpe os filtros." : "Os candidatos aparecerão aqui depois de cadastrarem um currículo."}</p></div>}
+            {!carregando && !erro && candidatosFiltrados.length === 0 && <div role="status" className="rounded-2xl border border-dashed border-primary/15 bg-muted/20 px-6 py-10 text-center"><span className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent text-primary/50"><LuUsersRound aria-hidden className="size-6" /></span><p className="mt-3 font-semibold text-primary">{termo || bairroSelecionado ? "Nenhum candidato com esse perfil" : "Nenhum candidato cadastrado"}</p><p className="mt-1 text-sm text-muted-foreground">{termo || bairroSelecionado ? "Tente outro termo ou bairro, ou limpe os filtros." : "Os candidatos aparecerão aqui depois de cadastrarem um currículo."}</p></div>}
             <div className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-busy={carregando}>
               {!erro && candidatosFiltrados.map((candidato) => <article key={candidato.id} aria-label={`${candidato.nome} ${candidato.sobrenome}`} className="group/candidato flex min-w-0 flex-col overflow-hidden rounded-2xl border border-primary/10 bg-card shadow-[0_2px_8px_-4px_rgb(39_14_105_/_0.12)] transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-[0_6px_20px_-8px_rgb(39_14_105_/_0.16)] focus-within:border-primary/30 motion-reduce:transition-none">
                 <div aria-hidden className="h-16 shrink-0 border-b border-primary/5 bg-accent/60" />
@@ -104,7 +109,7 @@ export default function CadastrosPage() {
                   </div>
                 </div>
                 <div className="mx-5 flex items-center gap-2 border-t border-primary/[0.07] pt-4 pb-5">
-                  <Link href={`/painel/candidatos/${candidato.id}`} className={cn(buttonVariants(), "min-w-0 flex-1 justify-between gap-2 rounded-xl px-4")}><span>Ver currículo</span><LuArrowUpRight aria-hidden className="size-4 shrink-0" /></Link>
+                  <Link href={`/painel/candidatos/${candidato.id}`} className={cn(buttonVariants(), "min-w-0 flex-1 justify-between gap-2 rounded-xl px-4")}><span>{candidato.idCurriculo !== null ? "Ver currículo" : "Ver perfil"}</span><LuArrowUpRight aria-hidden className="size-4 shrink-0" /></Link>
                 </div>
               </article>)}
             </div>

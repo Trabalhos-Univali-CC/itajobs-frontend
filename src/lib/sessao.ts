@@ -1,9 +1,10 @@
 import "server-only";
 
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiUrl, sessionCookie } from "@/lib/backend";
+import { cabecalhoDestino, urlLogin } from "@/lib/redirecionamento";
 import type { UsuarioLogado } from "@/types/usuario";
 
 export const obterUsuario = cache(async (): Promise<UsuarioLogado | null> => {
@@ -26,7 +27,7 @@ export const obterUsuario = cache(async (): Promise<UsuarioLogado | null> => {
 
 export async function exigirUsuario(tipo?: UsuarioLogado["tipo"]) {
   const usuario = await obterUsuario();
-  if (!usuario) redirect("/login");
+  if (!usuario) redirect(urlLogin((await headers()).get(cabecalhoDestino)));
   if (tipo && usuario.tipo !== tipo) redirect(usuario.tipo === "empresa" ? "/painel/vagas" : "/");
   return usuario;
 }

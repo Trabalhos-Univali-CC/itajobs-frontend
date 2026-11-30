@@ -10,7 +10,7 @@ export function PortScene({ className }: { className?: string }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const fundoEstatico = window.matchMedia("(max-width: 639px), (prefers-reduced-motion: reduce)");
     let ativo = true;
     let versao = 0;
     let dispose: ((releaseContext?: boolean) => void) | undefined;
@@ -19,8 +19,8 @@ export function PortScene({ className }: { className?: string }) {
       dispose?.(false);
       dispose = undefined;
       canvas.style.opacity = "0";
-      canvas.dataset.scene = motion.matches ? "static" : "loading";
-      if (motion.matches) return;
+      canvas.dataset.scene = fundoEstatico.matches ? "static" : "loading";
+      if (fundoEstatico.matches) return;
 
       try {
         const imagem = new Image();
@@ -54,12 +54,12 @@ export function PortScene({ className }: { className?: string }) {
     };
 
     void carregar();
-    motion.addEventListener("change", carregar);
+    fundoEstatico.addEventListener("change", carregar);
     canvas.addEventListener("webglcontextrestored", carregar);
     return () => {
       ativo = false;
       versao++;
-      motion.removeEventListener("change", carregar);
+      fundoEstatico.removeEventListener("change", carregar);
       canvas.removeEventListener("webglcontextrestored", carregar);
       dispose?.();
     };

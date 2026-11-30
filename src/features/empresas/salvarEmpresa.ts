@@ -1,5 +1,5 @@
 import { ApiError, del, get, patch, post, put } from "@/lib/api";
-import type { Empresa, ImagemEmpresa } from "@/types/usuario";
+import type { ComprovanteEmpresa, Empresa, ImagemEmpresa } from "@/types/usuario";
 import { buscarImagensEmpresa } from "./empresaApi";
 import { camposEmpresa, type CamposEmpresa, type RascunhoEmpresa } from "./rascunhoEmpresa";
 
@@ -64,6 +64,19 @@ export async function salvarEmpresa(inicial: RascunhoEmpresa, confirmar: (dados:
     form.set("ordem", String(Math.min(1000, Math.max(-1, ...dados.imagens.filter((imagem) => imagem.tipo === "galeria").map((imagem) => imagem.ordem)) + 1)));
     const imagem = await post<ImagemEmpresa>(`/api/empresa/${id}/imagens/galeria`, form);
     await registrar({ ...dados, imagens: [...dados.imagens, imagem], galeria: dados.galeria.filter((item) => item.id !== foto.id), criando: undefined });
+  }
+  if (dados.comprovante !== undefined) {
+    const caminho = `/api/empresa/${id}/comprovante`;
+    let comprovanteSalvo: ComprovanteEmpresa | null = null;
+    if (dados.comprovante) {
+      const form = new FormData();
+      form.set("arquivo", dados.comprovante);
+      comprovanteSalvo = await put<ComprovanteEmpresa>(caminho, form);
+    } else {
+      try { await del(caminho); }
+      catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }
+    }
+    await registrar({ ...dados, comprovante: undefined, comprovanteSalvo });
   }
   return dados;
 }

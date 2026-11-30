@@ -15,7 +15,6 @@ type SkillsSectionProps = { value: Habilidade[]; onChange: (habilidades: Habilid
 
 export function SkillsSection({ value, onChange }: SkillsSectionProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useEstadoCurriculo("habilidades.texto", "");
   const [falha, setFalha] = useState<string | null>(null);
   const [removendo, setRemovendo] = useState<number | null>(null);
@@ -47,10 +46,9 @@ export function SkillsSection({ value, onChange }: SkillsSectionProps) {
         </div>
         <form id="habilidades" ref={formRef} onSubmit={(event) => {
           if (enviando || removendo !== null) { event.preventDefault(); return; }
-          inputRef.current?.focus({ preventScroll: true });
           onSubmit(event);
         }} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <Field className="min-w-0"><FieldLabel htmlFor="competencia">Competência</FieldLabel><Input ref={inputRef} id="competencia" value={texto} onChange={(event) => setTexto(event.target.value)} required maxLength={45} disabled={enviando} /></Field>
+          <Field className="min-w-0"><FieldLabel htmlFor="competencia">Competência</FieldLabel><Input id="competencia" value={texto} onChange={(event) => setTexto(event.target.value)} aria-required="true" maxLength={45} disabled={enviando} /></Field>
           <SubmitButton pending={enviando} disabled={removendo !== null} pendingLabel="Adicionando..." className="sm:w-36">Adicionar</SubmitButton>
         </form>
         <FormErrorAlert message={erro ?? falha} />

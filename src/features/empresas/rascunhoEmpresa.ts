@@ -1,4 +1,4 @@
-import type { Empresa, ImagemEmpresa } from "@/types/usuario";
+import type { ComprovanteEmpresa, Empresa, ImagemEmpresa } from "@/types/usuario";
 
 export const camposEmpresa = ["razaoSocial", "ramoAtuacao", "descricaoCurta", "sobre", "site", "linkedin"] as const;
 export type CamposEmpresa = Record<typeof camposEmpresa[number], string>;
@@ -10,6 +10,8 @@ export type RascunhoEmpresa = {
   campos: CamposEmpresa;
   logo?: File | null;
   banner?: File | null;
+  comprovante?: File | null;
+  comprovanteSalvo?: ComprovanteEmpresa | null;
   galeria: { id: string; arquivo: File }[];
   removidas: number[];
   ordens: Record<number, string>;
@@ -17,9 +19,10 @@ export type RascunhoEmpresa = {
 };
 
 type ArquivoCache = { conteudo: Blob; nome: string; ultimaModificacao: number };
-type Persistido = Omit<RascunhoEmpresa, "logo" | "banner" | "galeria"> & {
+type Persistido = Omit<RascunhoEmpresa, "logo" | "banner" | "galeria" | "comprovante"> & {
   logo?: ArquivoCache | null;
   banner?: ArquivoCache | null;
+  comprovante?: ArquivoCache | null;
   galeria: { id: string; arquivo: ArquivoCache }[];
 };
 
@@ -28,7 +31,7 @@ export function novoRascunhoEmpresa(empresa: Empresa, imagens: ImagemEmpresa[]):
 }
 
 export function empresaTemAlteracoes(dados: RascunhoEmpresa) {
-  return camposEmpresa.some((campo) => dados.campos[campo].trim() !== (dados.empresa[campo] ?? "")) || dados.logo !== undefined || dados.banner !== undefined || dados.galeria.length > 0 || dados.removidas.length > 0 || dados.imagens.some((imagem) => dados.ordens[imagem.id] !== undefined && dados.ordens[imagem.id] !== String(imagem.ordem));
+  return camposEmpresa.some((campo) => dados.campos[campo].trim() !== (dados.empresa[campo] ?? "")) || dados.logo !== undefined || dados.banner !== undefined || dados.comprovante !== undefined || dados.galeria.length > 0 || dados.removidas.length > 0 || dados.imagens.some((imagem) => dados.ordens[imagem.id] !== undefined && dados.ordens[imagem.id] !== String(imagem.ordem));
 }
 
 let conexao: Promise<IDBDatabase> | undefined;
@@ -60,6 +63,7 @@ export function gravarRascunhoEmpresa(idEmpresa: number, dados: RascunhoEmpresa 
     ...dados,
     logo: dados.logo ? guardarArquivo(dados.logo) : dados.logo,
     banner: dados.banner ? guardarArquivo(dados.banner) : dados.banner,
+    comprovante: dados.comprovante ? guardarArquivo(dados.comprovante) : dados.comprovante,
     galeria: dados.galeria.map((foto) => ({ ...foto, arquivo: guardarArquivo(foto.arquivo) })),
   };
   const tarefa = (filas.get(idEmpresa) ?? Promise.resolve()).catch(() => {}).then(async () => {
@@ -90,5 +94,5 @@ export async function lerRascunhoEmpresa(idEmpresa: number): Promise<RascunhoEmp
   });
   if (!salvo) return null;
   if (salvo.versao !== 1 || salvo.idEmpresa !== idEmpresa || salvo.empresa?.id !== idEmpresa || !camposEmpresa.every((campo) => typeof salvo.campos?.[campo] === "string") || !Array.isArray(salvo.imagens) || !Array.isArray(salvo.galeria) || !Array.isArray(salvo.removidas) || !salvo.ordens) throw new Error("Não foi possível recuperar o rascunho da empresa.");
-  return { ...salvo, logo: salvo.logo ? recuperarArquivo(salvo.logo) : salvo.logo, banner: salvo.banner ? recuperarArquivo(salvo.banner) : salvo.banner, galeria: salvo.galeria.map((foto) => ({ ...foto, arquivo: recuperarArquivo(foto.arquivo) })) };
+  return { ...salvo, logo: salvo.logo ? recuperarArquivo(salvo.logo) : salvo.logo, banner: salvo.banner ? recuperarArquivo(salvo.banner) : salvo.banner, comprovante: salvo.comprovante ? recuperarArquivo(salvo.comprovante) : salvo.comprovante, galeria: salvo.galeria.map((foto) => ({ ...foto, arquivo: recuperarArquivo(foto.arquivo) })) };
 }

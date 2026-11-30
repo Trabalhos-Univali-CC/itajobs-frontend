@@ -16,6 +16,19 @@ export const jornadas = [
 
 export const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
+export const prazoVaga = { minimo: 1, maximo: 90, padrao: 30 };
+
+const dataVencimento = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
+export function formatarVencimento(expiraEm?: string | null) {
+  const data = Date.parse(expiraEm ?? "");
+  return Number.isFinite(data) ? dataVencimento.format(data) : null;
+}
+
 export const modalidades = [
   { value: "presencial", label: "Presencial" },
   { value: "hibrido", label: "Híbrido" },

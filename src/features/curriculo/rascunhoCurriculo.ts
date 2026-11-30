@@ -23,7 +23,7 @@ type Rascunho = {
 };
 
 export function curriculoVazio(candidato: Candidato): Curriculo {
-  return { id: -1, idCandidato: candidato.id, nomeCandidato: `${candidato.nome} ${candidato.sobrenome}`, tituloProfissional: null, resumo: null, portfolio: null, habilidades: [], experiencias: [], projetos: [], formacoes: [], cursos: [], idiomas: [], arquivos: [] };
+  return { id: -1, idCandidato: candidato.id, nomeCandidato: `${candidato.nome} ${candidato.sobrenome}`, tituloProfissional: null, resumo: null, portfolio: null, visibilidade: "publico", habilidades: [], experiencias: [], formacoes: [], projetos: [], cursos: [], idiomas: [], arquivos: [] };
 }
 
 const chave = (id: number) => `itajobs:curriculo:rascunho:v1:${id}`;
@@ -110,7 +110,13 @@ function iguais(a: unknown, b: unknown): boolean {
 export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | null) {
   const [inicial] = useState(() => {
     const vazio: Rascunho = { versao: 1, candidato, base: curriculo, dados: curriculo ?? curriculoVazio(candidato), campos: {} };
-    try { return { rascunho: lerRascunho(candidato.id) ?? vazio, erro: null }; }
+    try {
+      const salvo = lerRascunho(candidato.id);
+      if (!salvo || (salvo.base && salvo.base.id !== curriculo?.id)) return { rascunho: vazio, erro: null };
+      const visibilidade = curriculo?.visibilidade ?? "publico";
+      const base = salvo.base ? { ...salvo.base, visibilidade: salvo.base.visibilidade ?? visibilidade } : null;
+      return { rascunho: { ...salvo, base, dados: { ...salvo.dados, visibilidade: salvo.dados.visibilidade ?? visibilidade } }, erro: null };
+    }
     catch { return { rascunho: vazio, erro: "Não foi possível recuperar o rascunho neste navegador. Mantenha a página aberta e salve seus dados." }; }
   });
   const [rascunho, setRascunho] = useState(inicial.rascunho);
@@ -118,18 +124,22 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
   const [preparar] = useState(() => new Map<string, () => Promise<void>>());
   const [erroCache, setErroCache] = useState<string | null>(inicial.erro);
   const [salvo, setSalvo] = useState(false);
+  const [excluido, setExcluido] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const operacao = useRef<"salvar" | "excluir" | null>(null);
   const alterar = (acao: (anterior: Rascunho) => Rascunho) => {
+    if (operacao.current === "excluir") return;
     const novo = acao(atual.current);
     atual.current = novo;
     setRascunho(novo);
     setSalvo(false);
+    setExcluido(false);
     try { localStorage.setItem(chave(candidato.id), JSON.stringify(novo)); setErroCache(null); }
     catch { setErroCache("Não foi possível guardar o rascunho neste navegador. Mantenha esta página aberta e salve seus dados."); }
   };
-  const salvando = useRef(false);
   const formulario = useFormSubmit(async () => {
-    if (salvando.current) return;
-    salvando.current = true;
+    if (operacao.current) return;
+    operacao.current = "salvar";
     try {
       for (const prepararSecao of preparar.values()) await prepararSecao();
       let servidor = await buscarCurriculo(candidato.id);
@@ -143,11 +153,12 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
       }
       const baseAnterior = atual.current.base;
       let base = servidor;
+      const visibilidadeAlterada = atual.current.dados.visibilidade !== undefined && atual.current.dados.visibilidade !== (baseAnterior?.visibilidade ?? "publico");
       const confirmar = (novaBase: Curriculo, ajustar?: (dados: Curriculo) => Curriculo) => {
         base = novaBase;
         alterar((estado) => ({ ...estado, base, dados: { ...(ajustar ? ajustar(estado.dados) : estado.dados), id: base.id } }));
       };
-      confirmar(base);
+      confirmar(base, (dados) => ({ ...dados, visibilidade: visibilidadeAlterada ? dados.visibilidade : base.visibilidade ?? "publico" }));
       const tentativa = atual.current.criando;
       if (tentativa) {
         const encontrado = base[tentativa.grupo].find((item) => !baseAnterior?.[tentativa.grupo].some((antigo) => antigo.id === item.id) && iguais(conteudo(item), tentativa.dados));
@@ -160,9 +171,19 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
       const tituloProfissional = snapshot.dados.tituloProfissional?.trim() || null;
       const resumo = snapshot.dados.resumo?.trim() || null;
       const portfolio = snapshot.dados.portfolio?.trim() || null;
-      if (tituloProfissional !== (base.tituloProfissional ?? null) || resumo !== base.resumo || portfolio !== base.portfolio) {
-        const resposta = await put<Curriculo>(`/api/curriculo/${base.id}`, { tituloProfissional, resumo, portfolio });
-        confirmar({ ...base, tituloProfissional: resposta.tituloProfissional, resumo: resposta.resumo, portfolio: resposta.portfolio }, (dados) => ({ ...dados, tituloProfissional: dados.tituloProfissional === snapshot.dados.tituloProfissional ? resposta.tituloProfissional : dados.tituloProfissional, resumo: dados.resumo === snapshot.dados.resumo ? resposta.resumo : dados.resumo, portfolio: dados.portfolio === snapshot.dados.portfolio ? resposta.portfolio : dados.portfolio }));
+      const visibilidade = snapshot.dados.visibilidade ?? "publico";
+      const mudouVisibilidade = visibilidade !== (base.visibilidade ?? "publico");
+      if (tituloProfissional !== (base.tituloProfissional ?? null) || resumo !== base.resumo || portfolio !== base.portfolio || mudouVisibilidade) {
+        const resposta = await put<Curriculo>(`/api/curriculo/${base.id}`, { tituloProfissional, resumo, portfolio, ...(mudouVisibilidade ? { visibilidade } : {}) });
+        if (mudouVisibilidade && resposta.visibilidade !== visibilidade) throw new Error("Não foi possível confirmar a visibilidade do currículo.");
+        const confirmada = resposta.visibilidade ?? base.visibilidade ?? "publico";
+        confirmar({ ...base, tituloProfissional: resposta.tituloProfissional, resumo: resposta.resumo, portfolio: resposta.portfolio, visibilidade: confirmada }, (dados) => ({
+          ...dados,
+          tituloProfissional: dados.tituloProfissional === snapshot.dados.tituloProfissional ? resposta.tituloProfissional : dados.tituloProfissional,
+          resumo: dados.resumo === snapshot.dados.resumo ? resposta.resumo : dados.resumo,
+          portfolio: dados.portfolio === snapshot.dados.portfolio ? resposta.portfolio : dados.portfolio,
+          visibilidade: dados.visibilidade === snapshot.dados.visibilidade ? confirmada : dados.visibilidade,
+        }));
       }
       for (const grupo of grupos) {
         const itens = snapshot.dados[grupo];
@@ -202,14 +223,52 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
         await del(`/api/curriculo/${base.id}/arquivos/${arquivo.tipo}`);
         confirmar({ ...base, arquivos: base.arquivos.filter((item) => item.tipo !== arquivo.tipo) });
       }
-      if ((atual.current.dados.tituloProfissional ?? null) === (base.tituloProfissional ?? null) && atual.current.dados.resumo === base.resumo && atual.current.dados.portfolio === base.portfolio && iguais(atual.current.dados.arquivos, base.arquivos) && grupos.every((grupo) => iguais([...atual.current.dados[grupo]].sort((a, b) => a.id - b.id), [...base[grupo]].sort((a, b) => a.id - b.id))) && atual.current.foto === undefined && Object.keys(atual.current.campos).length === 0) {
+      if ((atual.current.dados.tituloProfissional ?? null) === (base.tituloProfissional ?? null) && atual.current.dados.resumo === base.resumo && atual.current.dados.portfolio === base.portfolio && (atual.current.dados.visibilidade ?? "publico") === (base.visibilidade ?? "publico") && iguais(atual.current.dados.arquivos, base.arquivos) && grupos.every((grupo) => iguais([...atual.current.dados[grupo]].sort((a, b) => a.id - b.id), [...base[grupo]].sort((a, b) => a.id - b.id))) && atual.current.foto === undefined && Object.keys(atual.current.campos).length === 0) {
         try { localStorage.removeItem(chave(candidato.id)); }
         catch { throw new Error("Os dados foram salvos, mas o navegador não permitiu limpar o rascunho."); }
         setErroCache(null);
         setSalvo(true);
       }
-    } finally { salvando.current = false; }
+    } finally { operacao.current = null; }
   });
+  const excluir = async () => {
+    if (operacao.current) throw new Error("Aguarde a operação atual para excluir o currículo.");
+    const base = atual.current.base;
+    if (!base) return;
+
+    operacao.current = "excluir";
+    setExcluindo(true);
+    try {
+      try {
+        await del(`/api/curriculo/${base.id}`);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      }
+
+      const vazio: Rascunho = {
+        versao: 1,
+        candidato: { ...candidato, idCurriculo: null },
+        base: null,
+        dados: curriculoVazio(candidato),
+        campos: {},
+        revisao: (atual.current.revisao ?? 0) + 1,
+      };
+      atual.current = vazio;
+      setRascunho(vazio);
+      formulario.limparErro();
+      setSalvo(false);
+      setExcluido(true);
+      try {
+        localStorage.removeItem(chave(candidato.id));
+        setErroCache(null);
+      } catch {
+        setErroCache("O currículo foi excluído, mas o navegador não permitiu remover o rascunho local.");
+      }
+    } finally {
+      operacao.current = null;
+      setExcluindo(false);
+    }
+  };
   const fotoSalva = rascunho.dados.arquivos.find((arquivo) => arquivo.tipo === "foto");
   const imagem = rascunho.foto !== undefined ? rascunho.foto?.dados ?? null : fotoSalva && rascunho.dados.id > 0 ? `/api/curriculo/${rascunho.dados.id}/arquivos/foto?v=${encodeURIComponent(fotoSalva.enviadoEm)}` : null;
   const capture = (event: FormEvent<HTMLDivElement>) => {
@@ -229,5 +288,5 @@ export function useEditorCurriculo(candidato: Candidato, curriculo: Curriculo | 
     if (!(form instanceof HTMLFormElement)) return;
     alterar((estado) => ({ ...estado, campos: Object.fromEntries(Object.entries(estado.campos).filter(([campo]) => !campo.startsWith(`${form.id}:`))) }));
   };
-  return { contexto: { rascunho, alterar, preparar }, dados: rascunho.dados, imagem, erro: formulario.erro ?? erroCache, enviando: formulario.enviando, onSubmit: formulario.onSubmit, capture, reset, salvo };
+  return { contexto: { rascunho, alterar, preparar }, dados: rascunho.dados, imagem, erro: formulario.erro ?? erroCache, enviando: formulario.enviando, onSubmit: formulario.onSubmit, capture, reset, salvo, excluido, excluindo, excluir };
 }

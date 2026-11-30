@@ -6,7 +6,7 @@ import { PageHero } from "@/components/layout/PageHero";
 import { PageLoading } from "@/components/ui/page-loading";
 import { useUsuario } from "@/features/auth/sessionContext";
 import { CompanyProfileEditor } from "@/features/empresas/components/CompanyProfileEditor";
-import { buscarImagensEmpresa } from "@/features/empresas/empresaApi";
+import { buscarComprovanteEmpresa, buscarImagensEmpresa } from "@/features/empresas/empresaApi";
 import { lerRascunhoEmpresa, novoRascunhoEmpresa, type RascunhoEmpresa } from "@/features/empresas/rascunhoEmpresa";
 import { get } from "@/lib/api";
 import type { Empresa } from "@/types/usuario";
@@ -22,7 +22,8 @@ export default function MinhaEmpresaPage() {
       lerRascunhoEmpresa(usuario.id),
       get<Empresa>(`/api/empresa/${usuario.id}`),
       buscarImagensEmpresa(usuario.id),
-    ]).then(([cache, empresa, imagens]) => {
+      buscarComprovanteEmpresa(usuario.id),
+    ]).then(([cache, empresa, imagens, comprovante]) => {
       if (!ativo) return;
       const rascunho = cache.status === "fulfilled" ? cache.value : null;
       const avisos: string[] = [];
@@ -34,7 +35,7 @@ export default function MinhaEmpresaPage() {
       const dados = rascunho
         ? { ...rascunho, imagens: imagens.status === "fulfilled" ? imagens.value : rascunho.imagens }
         : novoRascunhoEmpresa((empresa as PromiseFulfilledResult<Empresa>).value, (imagens as PromiseFulfilledResult<RascunhoEmpresa["imagens"]>).value);
-      setRegistro({ dados, aviso: avisos.join(" ") || null });
+      setRegistro({ dados: { ...dados, comprovanteSalvo: comprovante.status === "fulfilled" ? comprovante.value : undefined }, aviso: avisos.join(" ") || null });
       setFalha(null);
     });
     return () => { ativo = false; };

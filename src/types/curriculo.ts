@@ -63,6 +63,15 @@ export type ArquivoCurriculo = {
   enviadoEm: string;
 };
 
+export type VisibilidadeCurriculo = "publico" | "restrito";
+
+export type CurriculoAcesso = {
+  idEmpresa: number;
+  nomeEmpresa: string;
+  tipo: "consulta" | "foto" | "pdf";
+  acessadoEm: string;
+};
+
 export type Curriculo = {
   id: number;
   idCandidato: number;
@@ -70,6 +79,7 @@ export type Curriculo = {
   tituloProfissional: string | null;
   resumo: string | null;
   portfolio: string | null;
+  visibilidade?: VisibilidadeCurriculo;
   habilidades: Habilidade[];
   experiencias: Experiencia[];
   formacoes: Formacao[];

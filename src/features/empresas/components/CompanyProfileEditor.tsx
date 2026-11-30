@@ -14,6 +14,7 @@ import { urlImagemEmpresa } from "../empresaApi";
 import type { CamposEmpresa, RascunhoEmpresa } from "../rascunhoEmpresa";
 import { useEditorEmpresa } from "../useEditorEmpresa";
 import { CompanyImages } from "./CompanyImages";
+import { CompanyProofSection } from "./CompanyProofSection";
 
 export function CompanyProfileEditor({ inicial, aviso }: { inicial: RascunhoEmpresa; aviso: string | null }) {
   const { setFoto } = useUsuario();
@@ -56,6 +57,7 @@ export function CompanyProfileEditor({ inicial, aviso }: { inicial: RascunhoEmpr
             <Input id="linkedin" name="linkedin" label="LinkedIn da empresa" icon={<LuLink />} type="url" pattern="https?://.+" maxLength={255} placeholder="https://www.linkedin.com/company/" value={campos.linkedin} onChange={(event) => campo("linkedin", event.target.value)} />
           </div>
         </EditorSection>
+        <CompanyProofSection dados={dados} alterar={alterar} />
         <CompanyImages dados={dados} alterar={alterar} disabled={enviando} />
       </fieldset>
     </form>

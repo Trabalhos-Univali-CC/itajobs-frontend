@@ -3,7 +3,7 @@
 import { CardSkeleton } from "@/components/ui/card-skeleton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LuArrowLeft, LuArrowUpRight, LuBriefcaseBusiness, LuBuilding2, LuCheck, LuChevronLeft, LuChevronRight, LuGlobe, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuSend, LuStar } from "react-icons/lu";
+import { LuArrowLeft, LuArrowUpRight, LuBriefcaseBusiness, LuBuilding2, LuCheck, LuChevronLeft, LuChevronRight, LuGlobe, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuSend, LuShieldCheck, LuStar } from "react-icons/lu";
 import { FormErrorAlert } from "@/components/form/FormErrorAlert";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -129,6 +129,7 @@ export function CompanyProfile({ empresa }: { empresa: Empresa }) {
               <h1 id="empresa-nome" className="text-3xl leading-tight font-bold tracking-tight break-words text-primary sm:text-4xl lg:text-5xl">{dados.nome}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
                 <p className="flex min-w-0 items-center gap-1.5"><LuMapPin aria-hidden className="size-4 shrink-0 text-primary/60" /><span className="break-words">{[dados.endereco.bairro, dados.endereco.cidade].filter(Boolean).join(", ")}</span></p>
+                {dados.localizacaoComprovada && <p className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2 py-1 text-xs font-medium text-primary"><LuShieldCheck aria-hidden className="size-4" />Localização comprovada</p>}
                 <span aria-hidden className="hidden size-1 rounded-full bg-border sm:inline" />
                 {dados.nota !== null ? <p className="flex items-center gap-1.5"><LuStar aria-hidden className="size-4 fill-secondary text-yellow-500" /><span className="font-semibold text-foreground">{dados.nota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}</span><span>/ 5</span></p> : <p className="flex items-center gap-1.5"><LuStar aria-hidden className="size-4" />Ainda sem avaliações</p>}
               </div>

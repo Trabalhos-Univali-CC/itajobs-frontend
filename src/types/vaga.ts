@@ -15,9 +15,10 @@ export type Vaga = {
   requisitos: string | null;
   status: "aberta" | "encerrada";
   dataPublicacao: string;
+  expiraEm?: string | null;
 };
 
-export type VagaCreate = Omit<Vaga, "id" | "nomeEmpresa" | "status" | "dataPublicacao">;
+export type VagaCreate = Omit<Vaga, "id" | "nomeEmpresa" | "status" | "dataPublicacao" | "expiraEm"> & { prazoDias?: number };
 
 export type Pagina<T> = { itens: T[]; pagina: number; tamanhoPagina: number; total: number; totalPaginas: number };
 

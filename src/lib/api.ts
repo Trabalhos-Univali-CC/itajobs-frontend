@@ -1,3 +1,5 @@
+import { urlLogin } from "@/lib/redirecionamento";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -44,7 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && !["/api/auth/login", "/api/auth/esqueci-senha", "/api/auth/redefinir-senha"].includes(path) && typeof window !== "undefined") window.location.replace("/login");
+    if (response.status === 401 && !["/api/auth/login", "/api/auth/esqueci-senha", "/api/auth/redefinir-senha"].includes(path) && typeof window !== "undefined") window.location.replace(urlLogin(`${window.location.pathname}${window.location.search}${window.location.hash}`));
     throw new ApiError(response.status, response.status >= 500 && !data ? "A API está indisponível. Verifique se o backend está em execução." : mensagemDeErro(data));
   }
   return data as T;
