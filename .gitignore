@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/tests/relatorios
 
 # next.js
 /.next/
