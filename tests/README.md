@@ -55,6 +55,12 @@ npm run test:relatorio -- --project=e2e
 npm run test:relatorio -- --grep "SEG-07"
 ```
 
+Para montar o PDF de novo com os dados da última execução, sem rodar os testes:
+
+```bash
+npm run test:relatorio -- --so-relatorio
+```
+
 Para **ver o navegador** durante o teste (bom para a apresentação ao vivo):
 
 ```bash
@@ -67,7 +73,7 @@ npx playwright test --config tests/playwright.config.ts --project=e2e --headed
 
 | Arquivo | Para que serve |
 |---|---|
-| `tests/relatorios/relatorio-testes.pdf` | **O relatório.** Total de testes, quantos passaram e falharam, cobertura média, resultado por tipo, médias de performance (média, p95, throughput) e a lista de falhas com o motivo. |
+| `tests/relatorios/relatorio-testes.pdf` | **O relatório**, no mesmo formato do relatório do back-end: capa com os números principais e a data de cada tipo de teste, resumo com conclusão, cada teste listado com tempo e resultado, cobertura por arquivo com a linha de 60%, gráficos de performance (média, p95, tempo de cada requisição e carregamento da página), análise com ressalvas e a lista de falhas com o motivo. Tipos que não rodaram aparecem como "não executado nesta rodada". |
 | `tests/relatorios/evidencias/` | Um print por teste e o vídeo dos fluxos E2E. Todos mostram **data e hora no canto inferior direito**. Os vídeos servem de plano B da apresentação. |
 | `tests/relatorios/dados/` | Dados brutos que o script usa para montar o PDF. Não precisam ser abertos. |
 
@@ -77,7 +83,7 @@ npx playwright test --config tests/playwright.config.ts --project=e2e --headed
 
 ### 4.1 Unitários: `unitarios/`
 
-Testam funções do front isoladamente, sem navegador e sem backend. São 95 testes e a cobertura está em **90,6%**. O mínimo de 60% está configurado como trava: se a cobertura cair abaixo disso, o comando falha. A cobertura mede só os arquivos com regras de negócio do front, listados em `vitest.config.mts`. Telas e componentes visuais ficam com os testes E2E.
+Testam funções do front isoladamente, sem navegador e sem backend. São 95 testes e a cobertura está em **94,6% das linhas** (90,6% das instruções). O mínimo de 60% está configurado como trava: se a cobertura cair abaixo disso, o comando falha. A cobertura mede só os arquivos com regras de negócio do front, listados em `vitest.config.mts`. Telas e componentes visuais ficam com os testes E2E.
 
 | Arquivo | O que testa |
 |---|---|
