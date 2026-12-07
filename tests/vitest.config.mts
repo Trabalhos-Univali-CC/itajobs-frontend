@@ -13,10 +13,12 @@ export default defineConfig({
     include: ["tests/unitarios/**/*.test.ts"],
     restoreMocks: true,
     unstubGlobals: true,
+    reporters: ["default", "json"],
+    outputFile: { json: "tests/relatorios/dados/unitarios.json" },
     coverage: {
       provider: "v8",
-      reportsDirectory: "tests/relatorios/cobertura",
-      reporter: ["text", "html", "json-summary"],
+      reportsDirectory: "tests/relatorios/dados/cobertura",
+      reporter: ["text", "json-summary"],
       include: [
         "src/utils/utils.ts",
         "src/lib/api.ts",

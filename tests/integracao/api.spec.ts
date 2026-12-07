@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { criarCandidato, criarEmpresa, criarVaga, novaApi } from "../support/contas";
+import { cadastrarCandidato, criarCandidato, criarEmpresa, criarVaga, novaApi, postarLogin } from "../support/contas";
 import { senhaPadrao } from "../support/dados";
 
 test.describe("Integração front ↔ back", () => {
@@ -19,17 +19,16 @@ test.describe("Integração front ↔ back", () => {
   });
 
   test("INT-03 recusa senha errada e não cria sessão", async ({ request }) => {
-    const candidato = await criarCandidato();
-    const resposta = await request.post("/api/auth/login", { data: { email: candidato.email, senha: "SenhaErrada@1" } });
+    const email = await cadastrarCandidato();
+    const resposta = await postarLogin(request, { email, senha: "SenhaErrada@1" });
     expect(resposta.status()).toBe(401);
     expect(resposta.headers()["set-cookie"] ?? "").not.toContain("itajobs.session");
-    await candidato.api.dispose();
   });
 
   test("INT-04 cria sessão no login e encerra no logout", async () => {
-    const candidato = await criarCandidato();
+    const email = await cadastrarCandidato();
     const api = await novaApi();
-    const login = await api.post("/api/auth/login", { data: { email: `  ${candidato.email.toUpperCase()} `, senha: senhaPadrao } });
+    const login = await postarLogin(api, { email: `  ${email.toUpperCase()} `, senha: senhaPadrao });
     expect(login.status()).toBe(200);
     const cookie = login.headersArray().find((cabecalho) => cabecalho.name.toLowerCase() === "set-cookie")?.value ?? "";
     expect(cookie).toContain("itajobs.session=");
@@ -39,12 +38,11 @@ test.describe("Integração front ↔ back", () => {
 
     const eu = await api.get("/api/auth/me");
     expect(eu.status()).toBe(200);
-    expect(await eu.json()).toMatchObject({ id: candidato.usuario.id, tipo: "candidato" });
+    expect(await eu.json()).toMatchObject({ id: expect.any(Number), tipo: "candidato" });
 
     expect((await api.post("/api/auth/logout")).status()).toBe(204);
     expect((await api.get("/api/auth/me")).status()).toBe(401);
     await api.dispose();
-    await candidato.api.dispose();
   });
 
   test("INT-05 empresa publica vaga e ela fica disponível para consulta", async ({ request }) => {

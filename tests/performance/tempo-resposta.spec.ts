@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type TestInfo } from "@playwright/test";
+import { criarCandidato, usarSessaoNoNavegador } from "../support/contas";
 
 const repeticoes = Number(process.env.PERF_REPETICOES ?? 30);
 const limiteP95 = Number(process.env.PERF_LIMITE_P95_MS ?? 2000);
@@ -38,8 +39,15 @@ async function medir(request: APIRequestContext, rota: string, testInfo: TestInf
   return resumo;
 }
 
+test("PERF-01 tempo de resposta de / em uso normal", async ({}, testInfo) => {
+  const candidato = await criarCandidato();
+  const resumo = await medir(candidato.api, "/", testInfo);
+  await candidato.api.dispose();
+  expect(resumo.erros).toBe(0);
+  expect(resumo.p95Ms).toBeLessThan(limiteP95);
+});
+
 for (const [id, rota] of [
-  ["PERF-01", "/"],
   ["PERF-02", "/login"],
   ["PERF-03", "/api/vaga?status=aberta&pagina=1"],
   ["PERF-04", "/api/cep/88301001"],
@@ -52,6 +60,8 @@ for (const [id, rota] of [
 }
 
 test("PERF-05 carregamento da página inicial no navegador", async ({ page }, testInfo) => {
+  const candidato = await criarCandidato();
+  await usarSessaoNoNavegador(page, candidato);
   const medicoes = [];
   for (let i = 0; i < 5; i++) {
     await page.goto("/", { waitUntil: "load" });
@@ -68,6 +78,7 @@ test("PERF-05 carregamento da página inicial no navegador", async ({ page }, te
       };
     }));
   }
+  await candidato.api.dispose();
   console.table(medicoes);
   await testInfo.attach("carregamento-home.json", { body: JSON.stringify(medicoes, null, 2), contentType: "application/json" });
   expect(percentil(medicoes.map((medicao) => medicao.vagasVisiveisMs), 95)).toBeLessThan(limiteP95 * 2);

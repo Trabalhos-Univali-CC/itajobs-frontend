@@ -1,9 +1,9 @@
-import { criarCandidato, criarEmpresa, criarVaga, entrarPelaInterface } from "../support/contas";
+import { cadastrarCandidato, cadastrarEmpresa, criarCandidato, criarEmpresa, criarVaga, entrarPelaInterface } from "../support/contas";
 import { sufixoUnico } from "../support/dados";
 import { expect, test } from "../support/test";
 
 test("E2E-01 visitante tenta abrir o currículo, faz login e volta para a página pedida", async ({ page }) => {
-  const candidato = await criarCandidato();
+  const email = await cadastrarCandidato();
 
   await page.goto("/curriculo");
   await expect(page).toHaveURL(/\/login\?next=%2Fcurriculo$/);
@@ -15,21 +15,20 @@ test("E2E-01 visitante tenta abrir o currículo, faz login e volta para a págin
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("img", { name: "Erro: Digite um e-mail válido, como nome@email.com." })).toBeVisible();
 
-  await entrarPelaInterface(page, candidato.email, "SenhaErrada@1");
+  await entrarPelaInterface(page, email, "SenhaErrada@1");
   await expect(page.getByRole("img", { name: /^Erro:/ })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 
-  await entrarPelaInterface(page, candidato.email);
+  await entrarPelaInterface(page, email);
   await expect(page).toHaveURL(/\/curriculo$/);
-  await candidato.api.dispose();
 });
 
-test("E2E-02 empresa publica uma vaga e ela aparece na busca pública", async ({ page }) => {
-  const empresa = await criarEmpresa();
+test("E2E-02 empresa publica uma vaga e ela aparece na busca de vagas", async ({ page }) => {
+  const email = await cadastrarEmpresa();
   const cargo = `Analista QA ${sufixoUnico()}`;
 
   await page.goto("/login");
-  await entrarPelaInterface(page, empresa.email);
+  await entrarPelaInterface(page, email);
   await expect(page).toHaveURL(/\/painel\/vagas$/);
 
   await page.goto("/painel/vagas/nova");
@@ -49,7 +48,6 @@ test("E2E-02 empresa publica uma vaga e ela aparece na busca pública", async ({
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "1 vaga encontrada" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: `Detalhes da vaga: ${cargo}` })).toBeVisible();
-  await empresa.api.dispose();
 });
 
 test("E2E-03 candidato encontra uma vaga e se candidata", async ({ page }) => {

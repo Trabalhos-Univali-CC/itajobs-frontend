@@ -2,7 +2,7 @@ import { test as base } from "@playwright/test";
 
 export { expect } from "@playwright/test";
 
-export const idDataHora = "evidencia-data-hora";
+const idDataHora = "evidencia-data-hora";
 
 function mostrarDataHora(id: string) {
   const desenhar = () => {
